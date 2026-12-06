@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/HemaFlow.Api/HemaFlow.Api.csproj" />
+    <Project Path="src/HemaFlow.Application/HemaFlow.Application.csproj" />
+    <Project Path="src/HemaFlow.Domain/HemaFlow.Domain.csproj" />
+    <Project Path="src/HemaFlow.Infrastructure/HemaFlow.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/HemaFlow.Tests/HemaFlow.Tests.csproj" />
+  </Folder>
+</Solution>
