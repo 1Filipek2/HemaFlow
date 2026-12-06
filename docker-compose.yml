@@ -1,0 +1,21 @@
+services:
+  db:
+    image: postgres:17
+    container_name: hemaflow-db
+    environment:
+      POSTGRES_DB: hemaflow
+      POSTGRES_USER: hemaflow
+      POSTGRES_PASSWORD: hemaflow
+    ports:
+      - "5432:5432"
+    volumes:
+      - hemaflow-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U hemaflow -d hemaflow"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+volumes:
+    hemaflow-data:
