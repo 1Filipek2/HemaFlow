@@ -31,6 +31,25 @@ public class Donation
     public string? TestNote { get; private set; }
     public IReadOnlyCollection<BloodUnit> Units => _units;
 
+    public void Update(DateOnly date, int volumeMl, IEnumerable<DateOnly> otherDonationDates, DonationSettings settings,
+        ShelfLifeSettings shelfLife, DateOnly today)
+    {
+        EnsureValidVolume(volumeMl);
+        if (Status != DonationStatus.Collected)
+            throw new RuleViolationException(RuleCodes.P3InvalidStatusTransition, "Donation can no longer be changed",
+                $"The donation is {Status}; it can be changed only while Collected.");
+        Donor.EnsureCanDonate(date, otherDonationDates, settings, today);
+
+        if (date == Date && volumeMl == VolumeMl) return;
+
+        Date = date;
+        VolumeMl = volumeMl;
+        var redCellsMl = RedCellVolume(VolumeMl, settings);
+        foreach (var unit in _units)
+            unit.RecalculateFromDonation(
+                unit.ComponentType == ComponentType.RedCells ? redCellsMl : VolumeMl - redCellsMl, shelfLife);
+    }
+
     public void RecordTestResult(bool passed, string? note, DateTimeOffset now)
     {
         if (Status != DonationStatus.Collected)

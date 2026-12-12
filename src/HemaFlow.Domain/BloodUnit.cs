@@ -44,6 +44,12 @@ public class BloodUnit
         DiscardReason = "failed donation testing";
     }
 
+    internal void RecalculateFromDonation(int volumeMl, ShelfLifeSettings shelfLife)
+    {
+        VolumeMl = volumeMl;
+        ExpiryDate = Donation.Date.AddDays(shelfLife.DaysFor(ComponentType));
+    }
+
     public void Discard(string reason)
     {
         if (Status != BloodUnitStatus.Available)
