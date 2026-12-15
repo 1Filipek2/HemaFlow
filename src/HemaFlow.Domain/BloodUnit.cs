@@ -26,6 +26,44 @@ public class BloodUnit
     public DateOnly ExpiryDate { get; private set; }
     public BloodUnitStatus Status { get; private set; }
     public string? DiscardReason { get; private set; }
+    public int? BloodRequestId { get; private set; }
+    public BloodRequest? BloodRequest { get; private set; }
+
+    public bool IsExpired(DateTimeOffset now) => ExpiryDate < SlovakTime.DateOf(now);
+
+    internal void EnsureCanIssue(DateTimeOffset now)
+    {
+        if (Status != BloodUnitStatus.Allocated)
+            throw new RuleViolationException(RuleCodes.P3InvalidStatusTransition, "Blood unit cannot be issued",
+                $"Blood unit {Id} is {Status}.");
+        if (IsExpired(now))
+            throw new RuleViolationException(RuleCodes.P1UnitExpired, "Blood unit expired in the meantime",
+                $"Blood unit {Id} expired on {ExpiryDate:yyyy-MM-dd}; cancel the request and allocate again.");
+    }
+
+    internal void Issue() => Status = BloodUnitStatus.Issued;
+
+    internal void EnsureCanDeallocate()
+    {
+        if (Status != BloodUnitStatus.Allocated)
+            throw new RuleViolationException(RuleCodes.P3InvalidStatusTransition, "Blood unit cannot be deallocated",
+                $"Blood unit {Id} is {Status}.");
+    }
+
+    internal void Deallocate(DateTimeOffset now)
+    {
+        BloodRequest = null;
+        BloodRequestId = null;
+        if (IsExpired(now))
+        {
+            Status = BloodUnitStatus.Discarded;
+            DiscardReason = "expired while allocated";
+        }
+        else
+        {
+            Status = BloodUnitStatus.Available;
+        }
+    }
 
     internal void ReleaseFromQuarantine()
     {
