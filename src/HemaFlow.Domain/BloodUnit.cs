@@ -28,6 +28,7 @@ public class BloodUnit
     public string? DiscardReason { get; private set; }
     public int? BloodRequestId { get; private set; }
     public BloodRequest? BloodRequest { get; private set; }
+    public uint Version { get; private set; }
 
     public bool IsExpired(DateTimeOffset now) => ExpiryDate < SlovakTime.DateOf(now);
 
