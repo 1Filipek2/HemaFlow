@@ -1,0 +1,658 @@
+ ▐▛███▛█   Claude Code v2.1.348
+▝▜██████▀  Opus 5.5 · Claude Pro
+ ▝▝   ▝▝   D:\HemaFlow
+
+
+❯ Write unit tests for the domain layer of my project (branch                   
+  feat/domain-model). First read all files in src/HemaFlow.Domain so you use    
+  the real API.                                                                 
+  Rules:                                                                        
+  Only add files to tests/HemaFlow.Tests. Do not change anything in src. You    
+  can delete SmokeTests.cs.                                                     
+  No git commands that change anything, I will commit myself.                   
+  English names, no comments in code, no new NuGet packages, no                 
+  InternalsVisibleTo, no reflection.                                            
+  No DateTime.Now or random values. The domain methods take today/now as        
+  parameters, use fixed dates.                                                  
+  CRLF line endings, namespace HemaFlow.Tests.                                  
+  I want tests that would fail if a rule breaks, not tests that just pass:      
+  test limits on both sides (89/90 days, age 17/18 and 65/66, today/tomorrow,   
+  expires today/yesterday)                                                      
+  check the exact error code from RuleCodes, not just that something was thrown 
+  after a rejected operation check that nothing changed (statuses, units,       
+  dates)                                                                        
+  every rejected case needs an accepted case too                                
+  for FEFO check which units were picked and in what order                      
+  no loops or ifs in tests, expected values written by hand                     
+  if a test fails because you think my code is wrong, do not change the test or 
+  src, stop and tell me                                                         
+  Make a TestData.cs with fixed Now/Today, default settings, two blood          
+  establishment ids, and helpers for donor, blood unit (through the real flow:  
+  register donor, record donation, record test result) and blood request.       
+  Test cases:                                                                   
+  CompatibilityTests                                                            
+  T01 red cells compatible: A+ <- O-, A+ <- A+, AB+ <- B-, O- <- O-             
+  T02 red cells incompatible ABO: A+ <- B+, O+ <- A+, B- <- AB-                 
+  T03 red cells RhD: O- <- O+ no, AB- <- A+ no                                  
+  T04 plasma reverse rule: O <- AB yes, AB <- O no, plasma ignores RhD; red     
+  cells AB+ <- O+ yes                                                           
+  T04b unknown group + red cells: only O- (check all 8 groups)                  
+  T04c unknown group + plasma: only AB+ and AB- (check all 8 groups)            
+  DonorEligibilityTests                                                         
+  T07 donation after 89 days rejected (P2_DONATION_INTERVAL), after 90          
+  accepted, also in the other direction                                         
+  T08 age 17 no, 18 yes, 65 yes, 66 no (P2_DONOR_AGE), including the day before 
+  the 18th birthday                                                             
+  T09 Donation.Update closer than 90 days to another donation rejected, date    
+  unchanged                                                                     
+  T12 donation today yes, tomorrow no (P2_FUTURE_DONATION_DATE)                 
+  T12b Donation.Update into the future rejected, date unchanged                 
+  RuleRegressionTests                                                           
+  T30 EligibilityOn, AsExpression(...).Compile() and Filter(...).Compile() give 
+  the same result for eligible, too young, too old, 89 days and 90 days donors  
+  (assert the concrete value too)                                               
+  T30b same on the exact boundary days (89/90, 18th birthday, 66th birthday)    
+  T31 Update of an OnHold request that changes type, group, quantity or         
+  priority goes back to New and clears HoldReason; changing only the note keeps 
+  OnHold                                                                        
+  T32 updating a tested donation gives P3_INVALID_STATUS_TRANSITION even with a 
+  future date (P3 before P2)                                                    
+  T33 donor without donations can change blood group and date of birth, new     
+  date of birth is age checked                                                  
+  T33b donor with a donation cannot (DONOR_LOCKED_AFTER_DONATION), name and     
+  email still can change                                                        
+  AllocationTests                                                               
+  T05 FEFO picks the units that expire first, in order, only Quantity of them   
+  T05b same expiry: exact patient group before other compatible group           
+  T06 expires today can be allocated, expired yesterday P1_UNIT_EXPIRED and     
+  FEFO skips it                                                                 
+  T06b Bratislava midnight: unit expiring 2026-12-01 is ok at                   
+  2026-12-01T22:30Z, expired at 2026-12-01T23:30Z                               
+  T10 after Issue, PutOnHold and Cancel give P3_INVALID_STATUS_TRANSITION;      
+  cancel of Allocated returns units to Available                                
+  T14 failed allocation (wrong type, incompatible, other establishment,         
+  expired, request full) changes nothing, check each code                       
+  T14b Issue with one of two units expired: P1_UNIT_EXPIRED, request and both   
+  units stay Allocated                                                          
+  CompleteAllocation with fewer units: P1_INCOMPLETE_ALLOCATION                 
+  T15 after allocation changing type, group, quantity or priority:              
+  P1_REQUEST_ALREADY_ALLOCATED                                                  
+  T15b after allocation changing only the note works                            
+  T17 quarantined unit cannot be allocated and FEFO skips it; test passed ->    
+  Available; second test result P3_INVALID_STATUS_TRANSITION                    
+  T17b test failed -> both units Discarded with the reason from my code,        
+  donation Discarded                                                            
+  T18 unit from another establishment: P1_UNIT_AT_OTHER_ESTABLISHMENT, FEFO     
+  does not pick it even if it expires first                                     
+  T21 unknown group with Routine/Urgent: P4_UNKNOWN_PATIENT_BLOOD_GROUP in      
+  Create and Update, Emergency ok                                               
+  T22 cancel: valid unit back to Available, expired unit Discarded, request     
+  Cancelled with no units                                                       
+  quantity 0 or negative: InvalidInputException                                 
+  Name tests with the case id first, for example                                
+  T07_DonationAfter89DaysIsRejected. Use Theory with InlineData where it fits.  
+  At the end run dotnet build and dotnet test (0 warnings, all green), check    
+  with git status that src did not change, and give me a short table: test id,  
+  test name, which rule it checks, and which bug in my code would make it fail. 
+  Also tell me if something could not be tested with the public API.            
+
+● I'll start by reading the domain project and the existing test project.
+
+● Bash(git status --short && find src tests -type f -not -path '*/bin/*' -not
+      -path '*/obj/*' | sort && cat tests/HemaFlow.Tests/*.csproj)
+  ⎿  src/HemaFlow.Api/HemaFlow.Api.csproj
+     src/HemaFlow.Api/Program.cs
+     src/HemaFlow.Api/Properties/launchSettings.json
+     … +52 lines (ctrl+o to expand)
+
+● Bash(cd /d/HemaFlow/src/HemaFlow.Domain && for f in *.cs *.csproj; do echo
+      "=== $f"; cat -n "$f"; done; echo "=== smoke"; cat
+      ../../tests/HemaFlow.Tests/SmokeTests.c…)
+  ⎿  === BloodEstablishment.cs
+          1  namespace HemaFlow.Domain;
+          2
+     … +598 lines (ctrl+o to expand)
+
+  Read 1 file (ctrl+o to expand)
+
+● I've read the whole domain. A few checks on repo settings before I write
+  anything:
+
+● Bash(cd /d/HemaFlow && ls -a && cat .gitattributes .editorconfig
+      Directory.Build.props 2>/dev/null | head -50; file
+      tests/HemaFlow.Tests/SmokeTests.cs src/HemaFlow.D…)
+  ⎿  .
+     ..
+     .git
+     … +13 lines (ctrl+o to expand)
+
+● Now TestData.cs:
+
+● Write(tests\HemaFlow.Tests\TestData.cs)
+  ⎿  Wrote 71 lines to tests\HemaFlow.Tests\TestData.cs
+       1 using System.Globalization;
+       2 using HemaFlow.Domain;
+       3 
+       4 namespace HemaFlow.Tests;
+       5 
+       6 public static class TestData
+       7 {
+       8     public const int EstablishmentA = 1;
+       9     public const int EstablishmentB = 2;
+      10     public const int HospitalId = 1;
+     … +61 lines (ctrl+o to expand)
+
+● Write(tests\HemaFlow.Tests\CompatibilityTests.cs)
+  ⎿  Wrote 85 lines to tests\HemaFlow.Tests\CompatibilityTests.cs
+       1 using HemaFlow.Domain;
+       2 
+       3 namespace HemaFlow.Tests;
+       4 
+       5 public class CompatibilityTests
+       6 {
+       7     [Theory]
+       8     [InlineData("A+", "O-")]
+       9     [InlineData("A+", "A+")]
+      10     [InlineData("AB+", "B-")]
+     … +75 lines (ctrl+o to expand)
+
+● Write(tests\HemaFlow.Tests\DonorEligibilityTests.cs)
+  ⎿  Wrote 193 lines to tests\HemaFlow.Tests\DonorEligibilityTests.cs
+       1 using HemaFlow.Domain;
+       2 
+       3 namespace HemaFlow.Tests;
+       4 
+       5 public class DonorEligibilityTests
+       6 {
+       7     [Theory]
+       8     [InlineData("2026-09-03", "2026-12-01")]
+       9     [InlineData("2026-12-01", "2026-09-03")]
+      10     public void T07_DonationAfter89DaysIsRejected(string existin
+     … +184 lines (~7 KB) (ctrl+o to expand)
+
+● Write(tests\HemaFlow.Tests\RuleRegressionTests.cs)
+  ⎿  Wrote 207 lines to tests\HemaFlow.Tests\RuleRegressionTests.cs
+       1 using HemaFlow.Domain;
+       2 
+       3 namespace HemaFlow.Tests;
+       4 
+       5 public class RuleRegressionTests
+       6 {
+       7     [Theory]
+       8     [InlineData("1990-05-20", "2026-12-01", Eligibility.Eligible
+         , true)]
+       9     [InlineData("2008-06-01", "2026-01-15", Eligibility.AgeDefer
+     … +199 lines (~9 KB) (ctrl+o to expand)
+
+● Now the allocation tests:
+
+● Write(tests\HemaFlow.Tests\AllocationTests.cs)
+  ⎿  Wrote 717 lines to tests\HemaFlow.Tests\AllocationTests.cs
+       1 using HemaFlow.Domain;
+       2 
+       3 namespace HemaFlow.Tests;
+       4 
+       5 public class AllocationTests
+       6 {
+       7     private static readonly DateTimeOffset NextDay = new(2026, 1
+         2, 2, 10, 0, 0, TimeSpan.Zero);
+       8 
+       9     [Fact]
+     … +708 lines (ctrl+o to expand)
+
+● Now delete SmokeTests.cs, convert to CRLF, and build/test:
+
+● Bash(cd /d/HemaFlow/tests/HemaFlow.Tests && rm SmokeTests.cs && unix2dos -q
+      TestData.cs CompatibilityTests.cs DonorEligibilityTests.cs
+      RuleRegressionTests.cs Allocat…)
+  ⎿  AllocationTests.cs:       ASCII text, with CRLF line terminators
+     CompatibilityTests.cs:    ASCII text, with CRLF line terminators
+     DonorEligibilityTests.cs: ASCII text, with CRLF line terminators
+     … +16 lines (ctrl+o to expand)
+  ⎿  Updated tests\HemaFlow.Tests\CompatibilityTests.cs +85 -85
+       1 -using HemaFlow.Domain;                                         
+       2 -                                                               
+       3 -namespace HemaFlow.Tests;                                      
+       4 -                                                               
+       5 -public class CompatibilityTests                                
+       6 -{                                                              
+       7 -    [Theory]                                                   
+       8 -    [InlineData("A+", "O-")]                                   
+       9 -    [InlineData("A+", "A+")]                                   
+      10 -    [InlineData("AB+", "B-")]                                  
+      11 -    [InlineData("O-", "O-")]                                   
+      12 -    public void T01_RedCellsAreCompatible(string recipient, str
+         -ing donor)                                                     
+      13 -    {                                                          
+      14 -        Assert.True(TestData.RedCells.IsCompatible(TestData.Gro
+         -up(recipient), TestData.Group(donor)));                        
+      15 -    }                                                          
+      16 -                                                               
+      17 -    [Theory]                                                   
+      18 -    [InlineData("A+", "B+")]                                   
+      19 -    [InlineData("O+", "A+")]                                   
+      20 -    [InlineData("B-", "AB-")]                                  
+      21 -    public void T02_RedCellsWithIncompatibleAboAreRejected(stri
+         -ng recipient, string donor)                                    
+      22 -    {                                                          
+      23 -        Assert.False(TestData.RedCells.IsCompatible(TestData.Gr
+         -oup(recipient), TestData.Group(donor)));                       
+      24 -    }                                                          
+      25 -                                                               
+      26 -    [Theory]                                                   
+      27 -    [InlineData("O-", "O+", false)]                            
+      28 -    [InlineData("AB-", "A+", false)]                           
+      29 -    [InlineData("O+", "O-", true)]                             
+      30 -    [InlineData("AB+", "A+", true)]                            
+      31 -    public void T03_RedCellsFollowRhDRule(string recipient, str
+         -ing donor, bool expected)                                      
+      32 -    {                                                          
+      33 -        Assert.Equal(expected, TestData.RedCells.IsCompatible(T
+         -estData.Group(recipient), TestData.Group(donor)));             
+      34 -    }                                                          
+      35 -                                                               
+      36 -    [Theory]                                                   
+      37 -    [InlineData("O+", "AB+", true)]                            
+      38 -    [InlineData("O-", "AB-", true)]                            
+      39 -    [InlineData("AB+", "O+", false)]                           
+      40 -    [InlineData("AB-", "O-", false)]                           
+     … +130 lines (ctrl+o to expand)
+  ⎿  Updated tests\HemaFlow.Tests\DonorEligibilityTests.cs +193 -193
+        1 -using HemaFlow.Domain;                                        
+        2 -                                                              
+        3 -namespace HemaFlow.Tests;                                     
+        4 -                                                              
+        5 -public class DonorEligibilityTests                            
+        6 -{                                                             
+        7 -    [Theory]                                                  
+        8 -    [InlineData("2026-09-03", "2026-12-01")]                  
+        9 -    [InlineData("2026-12-01", "2026-09-03")]                  
+       10 -    public void T07_DonationAfter89DaysIsRejected(string exist
+          -ingDate, string newDate)                                      
+       11 -    {                                                         
+       12 -        var donor = TestData.CreateDonor();                   
+       13 -        var existing = TestData.Donate(donor, TestData.Date(ex
+          -istingDate));                                                 
+       14 -                                                              
+       15 -        var ex = Assert.Throws<RuleViolationException>(() => T
+          -estData.Donate(donor, TestData.Date(newDate)));               
+       16 -                                                              
+       17 -        Assert.Equal(RuleCodes.P2DonationInterval, ex.Code);  
+       18 -        Assert.Same(existing, Assert.Single(donor.Donations));
+       19 -        Assert.Equal(TestData.Date(existingDate), existing.Dat
+          -e);                                                           
+       20 -    }                                                         
+       21 -                                                              
+       22 -    [Theory]                                                  
+       23 -    [InlineData("2026-09-02", "2026-12-01")]                  
+       24 -    [InlineData("2026-12-01", "2026-09-02")]                  
+       25 -    public void T07_DonationAfter90DaysIsAccepted(string exist
+          -ingDate, string newDate)                                      
+       26 -    {                                                         
+       27 -        var donor = TestData.CreateDonor();                   
+       28 -        var existing = TestData.Donate(donor, TestData.Date(ex
+          -istingDate));                                                 
+       29 -                                                              
+       30 -        var added = TestData.Donate(donor, TestData.Date(newDa
+          -te));                                                         
+       31 -                                                              
+       32 -        Assert.Equal(new[] { existing, added }, donor.Donation
+          -s);                                                           
+       33 -        Assert.Equal(TestData.Date(newDate), added.Date);     
+       34 -        Assert.Equal(DonationStatus.Collected, added.Status); 
+       35 -    }                                                         
+       36 -                                                              
+       37 -    [Theory]                                                  
+       38 -    [InlineData("2009-06-01")]                                
+       39 -    [InlineData("2008-12-02")]                                
+       40 -    [InlineData("1960-12-01")]                                
+     … +346 lines (ctrl+o to expand)
+  ⎿  Deleted tests\HemaFlow.Tests\SmokeTests.cs -10
+       1 -namespace HemaFlow.Tests;                                      
+       2 -                                                               
+       3 -public class SmokeTests                                        
+       4 -{                                                              
+       5 -    [Fact]                                                     
+       6 -    public void TestProjectRuns()                              
+       7 -    {                                                          
+       8 -        Assert.True(true);                                     
+       9 -    }                                                          
+      10 -}                                                              
+  ⎿  Updated tests\HemaFlow.Tests\TestData.cs +71 -71
+       1 -using System.Globalization;                                    
+       2 -using HemaFlow.Domain;                                         
+       3 -                                                               
+       4 -namespace HemaFlow.Tests;                                      
+       5 -                                                               
+       6 -public static class TestData                                   
+       7 -{                                                              
+       8 -    public const int EstablishmentA = 1;                       
+       9 -    public const int EstablishmentB = 2;                       
+      10 -    public const int HospitalId = 1;                           
+      11 -    public const int DonationVolumeMl = 450;                   
+      12 -    public const string RequestNote = "for surgery";           
+      13 -                                                               
+      14 -    public static readonly DateOnly Today = new(2026, 12, 1);  
+      15 -    public static readonly DateTimeOffset Now = new(2026, 12, 1
+         -, 10, 0, 0, TimeSpan.Zero);                                    
+      16 -    public static readonly DateOnly AdultDateOfBirth = new(1990
+         -, 5, 20);                                                      
+      17 -                                                               
+      18 -    public static readonly DonationSettings Settings = new();  
+      19 -    public static readonly ShelfLifeSettings ShelfLife = new();
+      20 -    public static readonly RedCellCompatibility RedCells = new(
+         -);                                                             
+      21 -    public static readonly PlasmaCompatibility Plasma = new(); 
+      22 -                                                               
+      23 -    public static DateOnly Date(string text) =>                
+      24 -        DateOnly.ParseExact(text, "yyyy-MM-dd", CultureInfo.Inv
+         -ariantCulture);                                                
+      25 -                                                               
+      26 -    public static BloodGroup Group(string text) => BloodGroup.P
+         -arse(text);                                                    
+      27 -                                                               
+      28 -    public static Donor CreateDonor(string bloodGroup, DateOnly
+         - dateOfBirth, int establishmentId = EstablishmentA) =>         
+      29 -        Donor.Register("Jana", "Kovacova", dateOfBirth, Group(b
+         -loodGroup), establishmentId, "jana@example.com", Today,        
+      30 -            Settings);                                         
+      31 -                                                               
+      32 -    public static Donor CreateDonor(string bloodGroup = "A+", i
+         -nt establishmentId = EstablishmentA) =>                        
+      33 -        CreateDonor(bloodGroup, AdultDateOfBirth, establishment
+         -Id);                                                           
+      34 -                                                               
+      35 -    public static Donation Donate(Donor donor, DateOnly date, i
+         -nt establishmentId = EstablishmentA) =>                        
+      36 -        donor.RecordDonation(establishmentId, date, DonationVol
+         -umeMl, Settings, ShelfLife, Today);                            
+      37 -                                                               
+      38 -    public static Donation CollectDonation(string bloodGroup, D
+         -ateOnly donationDate,                                          
+      39 -        int establishmentId = EstablishmentA) =>               
+      40 -        Donate(CreateDonor(bloodGroup, establishmentId), donati
+         -onDate, establishmentId);                                      
+     … +102 lines (ctrl+o to expand)
+  ⎿  … +2 files changed
+     tests\HemaFlow.Tests\AllocationTests.cs
+     tests\HemaFlow.Tests\RuleRegressionTests.cs
+  ⎿  (timeout 5m)
+
+● Builds with 0 warnings. Now a clean rebuild of the whole solution and the test
+  run:
+
+● Bash(dotnet build HemaFlow.slnx --no-incremental 2>&1 | tail -5 && dotnet test
+      HemaFlow.slnx --no-build 2>&1 | tail -15)
+  ⎿  Build succeeded.
+         0 Warning(s)
+         0 Error(s)
+     … +8 lines (ctrl+o to expand)
+  ⎿  (timeout 6m 40s)
+
+● All 143 tests pass. Next I'll check that a sample of the claimed bug catches
+  really fail, by applying mutations to a copy of the repo in the scratchpad. 
+  · summary
+
+● Bash(S="C:/Users/rybak/AppData/Local/Temp/claude/s/106420393282/scratchpad/mut
+      "; rm -rf "$S"; mkdir -p "$S"; cd /d/HemaFlow && cp -r src tests
+      HemaFlow.slnx "$S"/ &&…)
+  ⎿  Eligibility.cs [d > date.AddDays(-s.MinIntervalDays) -> d >= date.AddD
+     ays(-s.MinIntervalDays)]: Failed!  - Failed:     4, Passed:   139, Ski
+     pped:     0, Total:   143, Duration: 339 ms
+     … +43 lines (ctrl+o to expand)
+  ⎿  (timeout 10m)
+
+● All 18 mutants failed at least one test. Last check, that src is unchanged:
+
+● Bash(git status --short && git status --short src | wc -l)
+  ⎿   D tests/HemaFlow.Tests/SmokeTests.cs
+     ?? tests/HemaFlow.Tests/AllocationTests.cs
+     ?? tests/HemaFlow.Tests/CompatibilityTests.cs
+     … +4 lines (ctrl+o to expand)
+
+● I added 143 tests in 5 files, and none of them failed. dotnet build (clean
+  rebuild of the solution) gives 0 warnings and 0 errors, dotnet test passes 143
+  of 143, and git status shows nothing changed under src. The only changes are
+  the new files in tests/HemaFlow.Tests and the deleted SmokeTests.cs. Files are
+  CRLF and I ran no git commands that change anything.
+
+  Checking that the tests catch bugs: I copied the repo to a scratch folder and
+  planted 18 small bugs in the copy's domain code, one at a time, each matching
+  a row in the table. Every one made at least one test fail. Your real src was
+  never touched.
+
+  Two names I had to choose: you didn't give ids for two cases, so I used T14c_
+  for CompleteAllocation with too few units and TQ_ for quantity 0 or negative.
+  Rename them if you have a scheme.
+
+  Test id: T01
+  Tests: T01_RedCellsAreCompatible
+  Rule checked: Red cells ABO/RhD accepted pairs
+  Bug that would make it fail: Donor ABO match too strict
+  ────────────────────────────────────────
+  Test id: T02
+  Tests: T02_RedCellsWithIncompatibleAboAreRejected
+  Rule checked: Red cells ABO rejected pairs
+  Bug that would make it fail: ABO check missing or too loose
+  ────────────────────────────────────────
+  Test id: T03
+  Tests: T03_RedCellsFollowRhDRule
+  Rule checked: RhD− recipient gets no RhD+
+  Bug that would make it fail: rhD check removed or inverted ✔
+  ────────────────────────────────────────
+  Test id: T04
+  Tests: T04_PlasmaFollowsReverseAboRuleAndIgnoresRhD, T04_RedCellsAbPositive…
+  Rule checked: Plasma uses the reverse ABO rule and ignores RhD
+  Bug that would make it fail: Plasma uses the red cell rule, or checks RhD
+  ────────────────────────────────────────
+  Test id: T04b
+  Tests: T04b_UnknownRecipientGetsOnlyONegativeRedCells (8 groups)
+  Rule checked: Unknown group gets only O−
+  Bug that would make it fail: Unknown group also accepts O+
+  ────────────────────────────────────────
+  Test id: T04c
+  Tests: T04c_UnknownRecipientGetsOnlyAbPlasma (8 groups)
+  Rule checked: Unknown group gets only AB plasma
+  Bug that would make it fail: Requires AB+ only ✔
+  ────────────────────────────────────────
+  Test id: T07
+  Tests: T07_DonationAfter89DaysIsRejected / …90DaysIsAccepted
+  Rule checked: 90-day interval in both directions, P2_DONATION_INTERVAL
+  Bug that would make it fail: > changed to >=, or only past donations checked
+    ✔
+  ────────────────────────────────────────
+  Test id: T08
+  Tests: T08_DonorOutside/WithinAgeLimits…,
+    T08_DonationOnDayBefore18thBirthday…, …On66thBirthday…
+  Rule checked: Age 18–65, P2_DONOR_AGE
+  Bug that would make it fail: Off-by-one at 18 or 66 ✔
+  ────────────────────────────────────────
+  Test id: T09
+  Tests: T09_DonationUpdateCloserThan90Days… / …Exactly90Days…
+  Rule checked: Update checks the interval; date, volume and expiry are
+    unchanged after a rejection
+  Bug that would make it fail: Update skips EnsureCanDonate, or assigns before
+    validating
+  ────────────────────────────────────────
+  Test id: T12
+  Tests: T12_DonationToday/Tomorrow…
+  Rule checked: P2_FUTURE_DONATION_DATE
+  Bug that would make it fail: Future check off by one day ✔
+  ────────────────────────────────────────
+  Test id: T12b
+  Tests: T12b_DonationUpdateIntoFuture… / …ToToday…
+  Rule checked: Same rule in Update
+  Bug that would make it fail: Update has no future-date check
+  ────────────────────────────────────────
+  Test id: T30
+  Tests: T30_AgeRule…, T30_IntervalRule…
+  Rule checked: EligibilityOn = AsExpression = Filter
+  Bug that would make it fail: Expression and in-memory rule drift apart
+  ────────────────────────────────────────
+  Test id: T30b
+  Tests: T30b_AgeBoundary…, T30b_IntervalBoundary…
+  Rule checked: Same at the boundary days
+  Bug that would make it fail: Boundary off by one in one form only
+  ────────────────────────────────────────
+  Test id: T31
+  Tests: T31_UpdateOfOnHoldRequest… (5 variants), …ChangesOnlyNote…
+  Rule checked: OnHold → New and HoldReason cleared; a note change keeps
+    OnHold
+  Bug that would make it fail: Transition back to New removed ✔
+  ────────────────────────────────────────
+  Test id: T32
+  Tests: T32_UpdateOfTestedDonation…, T32_UpdateOfCollectedDonation…
+  Rule checked: P3 before P2
+  Bug that would make it fail: Status check after EnsureCanDonate, or missing
+    ✔
+  ────────────────────────────────────────
+  Test id: T33
+  Tests: T33_DonorWithoutDonations… (3)
+  Rule checked: Group and date of birth can change; the new date of birth is
+    age-checked
+  Bug that would make it fail: Age check on Update removed ✔
+  ────────────────────────────────────────
+  Test id: T33b
+  Tests: T33b_DonorWithDonation… (2)
+  Rule checked: DONOR_LOCKED_AFTER_DONATION; name and email still editable
+  Bug that would make it fail: Lock missing, or applied to name and email too
+  ────────────────────────────────────────
+  Test id: T05
+  Tests: T05_FefoPicks…, …TakesOnlyRequestedQuantity, …CanBeAllocated…
+  Rule checked: Earliest expiry first, in order, Quantity units only
+  Bug that would make it fail: Wrong sort order, or Take missing
+  ────────────────────────────────────────
+  Test id: T05b
+  Tests: T05b_SameExpiryPrefersExactPatientGroup, …EarlierExpiryWins…
+  Rule checked: Exact group as second key, after expiry
+  Bug that would make it fail: Keys swapped or inverted ✔
+  ────────────────────────────────────────
+  Test id: T06
+  Tests: T06_UnitExpiringToday…, …ExpiredYesterday…, T06_FefoSkips…
+  Rule checked: A unit is still valid on its expiry date; P1_UNIT_EXPIRED
+  Bug that would make it fail: < changed to <= in IsExpired ✔, or FEFO doesn't
+    filter expired units ✔
+  ────────────────────────────────────────
+  Test id: T06b
+  Tests: T06b_…2230Utc…, …2330Utc…, …IssueDateIsBratislavaDate
+  Rule checked: Bratislava calendar day
+  Bug that would make it fail: UTC date used instead of Bratislava ✔
+  ────────────────────────────────────────
+  Test id: T10
+  Tests: T10_…AfterIssue…, …PutOnHoldOfNew…, …CancelOfAllocated…
+  Rule checked: Issued is final; Cancel releases the units
+  Bug that would make it fail: Issued allows transitions, or units are not
+    deallocated
+  ────────────────────────────────────────
+  Test id: T14
+  Tests: T14_* (8 tests)
+  Rule checked: Every allocation error code, and nothing changes after a
+    rejection
+  Bug that would make it fail: A check missing, or state changed before
+    validating
+  ────────────────────────────────────────
+  Test id: T14b
+  Tests: T14b_IssueWithOneExpiredUnit…
+  Rule checked: Validate all units before issuing any
+  Bug that would make it fail: Expiry check at issue removed ✔, or partial
+    issue
+  ────────────────────────────────────────
+  Test id: T14c
+  Tests: T14c_CompleteAllocation… (2)
+  Rule checked: P1_INCOMPLETE_ALLOCATION
+  Bug that would make it fail: Unit count check missing
+  ────────────────────────────────────────
+  Test id: T15
+  Tests: T15_ChangingAllocationFields… (4), …PartlyAllocated…
+  Rule checked: P1_REQUEST_ALREADY_ALLOCATED
+  Bug that would make it fail: A field missing from changesAllocation ✔, or
+    check keyed on status instead of units
+  ────────────────────────────────────────
+  Test id: T15b
+  Tests: T15b_ChangingOnlyNote…
+  Rule checked: A note change is allowed after allocation
+  Bug that would make it fail: Lock too broad
+  ────────────────────────────────────────
+  Test id: T17
+  Tests: T17_Quarantined…, …FefoSkips…, …PassedTest…, …SecondTestResult…
+  Rule checked: Quarantine, release, a second test result rejected
+  Bug that would make it fail: Status guard removed ✔
+  ────────────────────────────────────────
+  Test id: T17b
+  Tests: T17b_FailedTestDiscards…
+  Rule checked: Units Discarded with "failed donation testing"
+  Bug that would make it fail: Reason not set ✔
+  ────────────────────────────────────────
+  Test id: T18
+  Tests: T18_* (3)
+  Rule checked: P1_UNIT_AT_OTHER_ESTABLISHMENT; FEFO ignores other
+    establishments
+  Bug that would make it fail: Establishment filter removed ✔
+  ────────────────────────────────────────
+  Test id: T21
+  Tests: T21_* (5)
+  Rule checked: P4_UNKNOWN_PATIENT_BLOOD_GROUP in Create and Update; allowed
+    for Emergency
+  Bug that would make it fail: Check only in Create, or Emergency also
+    rejected
+  ────────────────────────────────────────
+  Test id: T22
+  Tests: T22_CancelReturnsValidUnitAndDiscardsExpiredUnit
+  Rule checked: Valid unit → Available, expired unit → Discarded
+  Bug that would make it fail: Deallocate ignores expiry
+  ────────────────────────────────────────
+  Test id: TQ
+  Tests: TQ_* (3)
+  Rule checked: InvalidInputException for quantity ≤ 0
+  Bug that would make it fail: Check < 0 instead of <= 0, or missing in Update
+
+  ✔ = one of the planted bugs, and tests failed for it.
+
+  What the public API couldn't cover:
+  - Ids are always 0 (private setters filled in by EF), so FEFO's last
+    tie-break, ThenBy(u => u.Id), can't be tested. Two units with the same
+    expiry and the same group just keep the order they were passed in.
+  - BloodUnit.BloodRequestId is only filled in by EF, so the tests check
+    BloodUnit.BloodRequest instead.
+  - Donation.Update takes the other donation dates from the caller and doesn't
+    read Donor.Donations. The tests can only check what is passed in. If the
+    application layer passes the wrong list, the domain won't notice.
+  - Not tested, but possible: summer time in Bratislava (UTC+2), and the error
+    message texts (only codes are checked).
+
+  One behaviour that is not a bug: allocating to a full request returns the
+  general P3_INVALID_STATUS_TRANSITION, not a dedicated code. The tests check
+  for that code as your code has it now.
+
+✻ Sautéed for 9m 22s · done 9:03 AM
+
+! mkdir docs\ai                                                                 
+  ⎿  (Bash completed with no output)
+  Listed 1 directory (ctrl+o to expand)
+
+● That command didn't create docs\ai. It made a single folder named docsai in
+  D:\HemaFlow. The ! prefix runs commands in Git Bash, where an unquoted
+  backslash is an escape character, so docs\ai became docsai.
+
+  To get the folder you meant, use a forward slash: ! mkdir -p docs/ai. The
+  docsai folder is empty and you can remove it with ! rmdir docsai.
+
+  Should I remove the empty docsai folder in D:\HemaFlow and create docs/ai for
+  you?
+
+✻ Brewed for 7s · done 9:05 AM
+
+! rmdir docsai                                                                  
+  ⎿  (Bash completed with no output)
+
+● docsai is gone. If you still want the folder, run ! mkdir -p docs/ai.
+
+✻ Cooked for 2s · done 9:05 AM
+
+! mkdir -p docs/ai                                                              
+  ⎿  (Bash completed with no output)
+
+● D:\HemaFlow\docs\ai now exists. Git doesn't track empty folders, so it won't
+  show up in git status until you put a file in it.
+
+✻ Sautéed for 2s · done 9:05 AM
