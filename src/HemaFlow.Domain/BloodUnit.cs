@@ -31,6 +31,35 @@ public class BloodUnit
 
     public bool IsExpired(DateTimeOffset now) => ExpiryDate < SlovakTime.DateOf(now);
 
+    public void EnsureCanAllocateTo(BloodRequest request, IComponentCompatibility compatibility, DateTimeOffset now)
+    {
+        if (Status != BloodUnitStatus.Available)
+            throw new RuleViolationException(RuleCodes.P3InvalidStatusTransition, "Blood unit is not available",
+                $"Blood unit {Id} is {Status}.");
+        if (BloodEstablishmentId != request.BloodEstablishmentId)
+            throw new RuleViolationException(RuleCodes.P1UnitAtOtherEstablishment,
+                "Blood unit belongs to another blood establishment",
+                $"Blood unit {Id} is at blood establishment {BloodEstablishmentId}, the request belongs to blood establishment {request.BloodEstablishmentId}.");
+        if (IsExpired(now))
+            throw new RuleViolationException(RuleCodes.P1UnitExpired, "Blood unit is expired",
+                $"Blood unit {Id} expired on {ExpiryDate:yyyy-MM-dd}.");
+        if (ComponentType != request.ComponentType || compatibility.ComponentType != ComponentType)
+            throw new RuleViolationException(RuleCodes.P1WrongComponentType, "Wrong component type",
+                $"The request asks for {request.ComponentType}, the blood unit is {ComponentType}.");
+        if (!compatibility.IsCompatible(request.PatientBloodGroup, BloodGroup))
+            throw new RuleViolationException(RuleCodes.P1IncompatibleBloodGroup, "Incompatible blood group",
+                $"{ComponentType} {BloodGroup} cannot be given to a patient with {RecipientText(request)}.");
+        request.EnsureAcceptsUnits();
+    }
+
+    public void AllocateTo(BloodRequest request, IComponentCompatibility compatibility, DateTimeOffset now)
+    {
+        EnsureCanAllocateTo(request, compatibility, now);
+        Status = BloodUnitStatus.Allocated;
+        BloodRequest = request;
+        request.AttachUnit(this);
+    }
+
     internal void EnsureCanIssue(DateTimeOffset now)
     {
         if (Status != BloodUnitStatus.Allocated)
@@ -96,4 +125,7 @@ public class BloodUnit
         Status = BloodUnitStatus.Discarded;
         DiscardReason = string.IsNullOrWhiteSpace(reason) ? "not specified" : reason.Trim();
     }
+
+    private static string RecipientText(BloodRequest request) =>
+        request.PatientBloodGroup.HasValue ? $"group {request.PatientBloodGroup.Value}" : "unknown group";
 }

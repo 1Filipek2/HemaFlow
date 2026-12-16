@@ -117,6 +117,18 @@ public class BloodRequest
         return deallocated;
     }
 
+    internal void EnsureAcceptsUnits()
+    {
+        if (Status is not (BloodRequestStatus.New or BloodRequestStatus.OnHold))
+            throw new RuleViolationException(RuleCodes.P3InvalidStatusTransition, "Blood request accepts no units",
+                $"The blood request is {Status}.");
+        if (_units.Count >= Quantity)
+            throw new RuleViolationException(RuleCodes.P3InvalidStatusTransition, "Blood request is already filled",
+                $"The blood request asks for {Quantity} units.");
+    }
+
+    internal void AttachUnit(BloodUnit unit) => _units.Add(unit);
+
     private void TransitionTo(BloodRequestStatus next, HoldReason? reason = null, Action? check = null)
     {
         if (!CanTransitionTo(next))
