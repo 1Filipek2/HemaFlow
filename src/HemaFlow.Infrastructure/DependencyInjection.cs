@@ -15,6 +15,15 @@ public static class DependencyInjection
         services.AddScoped<IHemaFlowDbContext>(sp => sp.GetRequiredService<HemaFlowDbContext>());
         return services;
     }
+
+    public static async Task InitializeDatabaseAsync(this IServiceProvider services,
+        CancellationToken ct = default)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var db =
+            scope.ServiceProvider.GetRequiredService<HemaFlowDbContext>();
+        await db.Database.MigrateAsync(ct);
+    }
 }
 
 public sealed class DesignTimeFactory : IDesignTimeDbContextFactory<HemaFlowDbContext>
