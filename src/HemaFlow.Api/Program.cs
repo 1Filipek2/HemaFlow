@@ -1,3 +1,4 @@
+using HemaFlow.Domain;
 using HemaFlow.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -5,6 +6,12 @@ var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("HemaFlow")
                        ?? throw new InvalidOperationException("ConnectionStrings:HemaFlow is missing.");
 
+var donation = builder.Configuration.GetSection("HemaFlow:Donation").Get<DonationSettings>() ?? new DonationSettings();
+var shelfLife = builder.Configuration.GetSection("HemaFlow:ShelfLife").Get<ShelfLifeSettings>() ?? new ShelfLifeSettings();
+
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton(donation);
+builder.Services.AddSingleton(shelfLife);
 builder.Services.AddInfrastructure(connectionString);
 
 builder.Services.AddControllers();

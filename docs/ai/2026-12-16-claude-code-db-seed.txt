@@ -1,0 +1,659 @@
+ ▐▛███▛█   Claude Code v2.1.348
+▝▜██████▀  Opus 5.5 · Claude Pro
+ ▝▝   ▝▝   D:\HemaFlow
+
+
+❯ I need seed data for my HemaFlow project (.NET 10, EF Core, Postgres). Please 
+  write src/HemaFlow.Infrastructure/DbSeed.cs. Right now it is an empty class.  
+  It is already called from DependencyInjection.InitializeDatabaseAsync after   
+  the migration, so keep this exact signature:                                  
+  public static class DbSeed                                                    
+  {                                                                             
+  public static async Task SeedAsync(HemaFlowDbContext db, TimeProvider time,   
+  DonationSettings settings,                                                    
+  ShelfLifeSettings shelfLife, CancellationToken ct = default)                  
+  }                                                                             
+  Rules:                                                                        
+  If there is already any blood establishment in the database, do nothing (the  
+  API calls it on every start).                                                 
+  Create everything only through the domain methods (Donor.Register,            
+  RecordDonation, Donation.RecordTestResult, BloodUnit.Discard,                 
+  BloodRequest.Create, PutOnHold, BloodUnit.AllocateTo, CompleteAllocation,     
+  Issue), so the seed respects the same rules as the app. Do not change         
+  anything in the domain or other files.                                        
+  All dates relative to time.Today() (SlovakTime), so the data makes sense on   
+  any day. For times inside a day use SlovakTime.StartOfDay.                    
+  No users, no donor appeals, no stock thresholds yet, those come later.        
+  Names, cities and notes in Slovak but without diacritics.                     
+  English identifiers, no comments in code, no DateTime.Now. My files use CRLF. 
+  What the data should contain:                                                 
+  2 blood establishments: Transfuzna stanica Bratislava (BA) and Transfuzna     
+  stanica Kosice (KE).                                                          
+  3 big hospitals: Nemocnica Bratislava and Nemocnica Martin belong to the      
+  Bratislava station, Nemocnica Kosice belongs to the Kosice station.           
+  Around 120+ donors in both stations so that every blood group (all 8) has     
+  some available red cells and plasma in both stations.                         
+  Edge cases that I can show when testing the API:                              
+  donor who donated 89 days ago (cannot donate yet) and one 90 days ago (can    
+  donate again)                                                                 
+  donor with a donation that has no test result yet (units in quarantine)       
+  donor whose red cells are already expired (older than the red cell shelf      
+  life)                                                                         
+  donor with one discarded unit                                                 
+  donor older than the max age (registered when still allowed, now too old)     
+  a few donors without any donation, some with email                            
+  Requests:                                                                     
+  2 new requests (one routine, one urgent) and 1 request on hold with           
+  HoldReason.CriticalStock                                                      
+  4 already issued requests in the previous two calendar months, red cells and  
+  plasma, from both stations (I will need them later for monthly reports)       
+  When done:                                                                    
+  dotnet build must have 0 warnings and 0 errors and dotnet test must pass.     
+  Postgres already runs in docker (docker compose). Start the API with dotnet   
+  run --project src/HemaFlow.Api, check with psql in the hemaflow-db container  
+  how many rows are in each table and the unit/request statuses, then start it  
+  once more and check that nothing was added the second time. Stop the API      
+  after.                                                                        
+  Do not commit anything, I will do it myself.                                  
+  At the end write me a short summary of what data you created and which donors 
+  are the edge cases.                                                           
+
+● I'll start by exploring the domain and infrastructure code.
+
+● Bash(git status --short && find src tests -name "*.cs" -not -path "*/obj/*"
+      -not -path "*/bin/*" -not -path "*/Migrations/*" | head -100 && cat
+      src/HemaFlow.Infrastr…)
+  ⎿   M src/HemaFlow.Api/Program.cs
+      M src/HemaFlow.Api/appsettings.json
+      M src/HemaFlow.Domain/SlovakTime.cs
+     … +94 lines (ctrl+o to expand)
+
+● Bash(cd /d/HemaFlow/src/HemaFlow.Domain && for f in BloodEstablishment
+      BloodGroup BloodRequest BloodUnit Donation DonationSettings Donor
+      Eligibility Enums Hospital S…)
+  ⎿  === BloodEstablishment
+     namespace HemaFlow.Domain;
+     … +677 lines (ctrl+o to expand)
+
+  Read 1 file (ctrl+o to expand)
+
+● Bash(cd /d/HemaFlow && cat src/HemaFlow.Infrastructure/HemaFlowDbContext.cs
+      src/HemaFlow.Api/Program.cs src/HemaFlow.Api/appsettings.json && git diff
+      && cat docker-c…)
+  ⎿  Error: Exit code 1
+     using HemaFlow.Application;
+     using HemaFlow.Domain;
+     using Microsoft.EntityFrameworkCore;
+     using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+     namespace HemaFlow.Infrastructure;
+
+     public sealed class HemaFlowDbContext(DbContextOptions<HemaFlowDbContext> 
+     options) : DbContext(options), IHemaFlowDbContext
+     {
+
+     … +247 lines (ctrl+o to expand)
+
+● Bash(cd /d/HemaFlow && cat src/HemaFlow.Api/Program.cs; cat
+      src/HemaFlow.Infrastructure/HemaFlow.Infrastructure.csproj; docker ps;
+      docker exec hemaflow-db psql -U he…)
+  ⎿  using HemaFlow.Domain;
+     using HemaFlow.Infrastructure;
+     … +56 lines (ctrl+o to expand)
+
+● The database is empty and I have the full domain picture. Now I'll write the
+  seed.
+
+● Write(src\HemaFlow.Infrastructure\DbSeed.cs)
+  ⎿  Added 235 lines, removed 3 lines
+        1 +using HemaFlow.Domain;                                        
+        2 +using Microsoft.EntityFrameworkCore;                          
+        3 +                                                              
+        4  namespace HemaFlow.Infrastructure;
+        5 
+        3 -public class DbSeed                                           
+        6 +public static class DbSeed                                    
+        7  {
+        5 -                                                              
+        6 -}                                                             
+          \ No newline at end of file
+        8 +    private static readonly string[] MaleFirstNames =         
+        9 +    [                                                         
+       10 +        "Jan", "Peter", "Michal", "Martin", "Tomas", "Lukas", 
+          +"Marek", "Juraj",                                             
+       11 +        "Stefan", "Milan", "Pavol", "Andrej", "Matej", "Roman"
+          +, "Dusan"                                                     
+       12 +    ];                                                        
+       13 +                                                              
+       14 +    private static readonly string[] FemaleFirstNames =       
+       15 +    [                                                         
+       16 +        "Maria", "Jana", "Eva", "Anna", "Zuzana", "Katarina", 
+          +"Lucia", "Martina",                                           
+       17 +        "Monika", "Veronika", "Ivana", "Petra", "Simona", "Bar
+          +bora", "Dominika"                                             
+       18 +    ];                                                        
+       19 +                                                              
+       20 +    private static readonly (string Male, string Female)[] Las
+          +tNames =                                                      
+       21 +    [                                                         
+       22 +        ("Novak", "Novakova"), ("Horvath", "Horvathova"), ("Ko
+          +vac", "Kovacova"), ("Varga", "Vargova"),                      
+       23 +        ("Toth", "Tothova"), ("Nagy", "Nagyova"), ("Balaz", "B
+          +alazova"), ("Molnar", "Molnarova"),                           
+       24 +        ("Szabo", "Szabova"), ("Lukac", "Lukacova"), ("Polak",
+          + "Polakova"), ("Kollar", "Kollarova"),                        
+       25 +        ("Hudak", "Hudakova"), ("Oravec", "Oravcova"), ("Simko
+          +", "Simkova"), ("Benko", "Benkova"),                          
+       26 +        ("Cerny", "Cerna"), ("Biely", "Biela"), ("Kral", "Kral
+          +ova"), ("Sedlak", "Sedlakova"),                               
+       27 +        ("Krajci", "Krajcova"), ("Gajdos", "Gajdosova"), ("Bar
+          +an", "Baranova"), ("Hornak", "Hornakova"),                    
+       28 +        ("Fabian", "Fabianova"), ("Jurik", "Jurikova"), ("Duri
+          +ca", "Duricova"), ("Michalik", "Michalikova"),                
+       29 +        ("Kuchar", "Kucharova"), ("Pavlik", "Pavlikova")      
+       30 +    ];                                                        
+       31 +                                                              
+       32 +    private static readonly int[] Volumes = [450, 470, 430, 46
+          +0, 440];                                                      
+       33 +                                                              
+       34 +    private static readonly (string Group, int Count)[] Bratis
+          +lavaStock =                                                   
+       35 +    [                                                         
+       36 +        ("O+", 12), ("O-", 5), ("A+", 13), ("A-", 5), ("B+", 6
+          +), ("B-", 3), ("AB+", 3), ("AB-", 3)                          
+       37 +    ];                                                        
+       38 +                                                              
+       39 +    private static readonly (string Group, int Count)[] Kosice
+          +Stock =                                                       
+       40 +    [                                                         
+       41 +        ("O+", 11), ("O-", 5), ("A+", 12), ("A-", 4), ("B+", 7
+          +), ("B-", 3), ("AB+", 3), ("AB-", 3)                          
+       42 +    ];                                                        
+       43 +                                                              
+       44 +    private static readonly string[] AllGroups = ["O+", "O-", 
+          +"A+", "A-", "B+", "B-", "AB+", "AB-"];                        
+       45 +                                                              
+       46 +    public static async Task SeedAsync(HemaFlowDbContext db, T
+          +imeProvider time, DonationSettings settings,                  
+       47 +        ShelfLifeSettings shelfLife, CancellationToken ct = de
+          +fault)                                                        
+       48 +    {                                                         
+       49 +        if (await db.BloodEstablishments.AnyAsync(ct)) return;
+       50 +                                                              
+       51 +        var today = time.Today();                             
+       52 +        await using var transaction = await db.Database.BeginT
+          +ransactionAsync(ct);                                          
+       53 +                                                              
+       54 +        var bratislava = new BloodEstablishment("Transfuzna st
+          +anica Bratislava", "Bratislava", "BA");                       
+       55 +        var kosice = new BloodEstablishment("Transfuzna stanic
+          +a Kosice", "Kosice", "KE");                                   
+       56 +        db.BloodEstablishments.AddRange(bratislava, kosice);  
+       57 +        await db.SaveChangesAsync(ct);                        
+       58 +                                                              
+       59 +        var hospitalBratislava = new Hospital("Nemocnica Brati
+          +slava", "Bratislava", "NBA", bratislava.Id);                  
+       60 +        var hospitalMartin = new Hospital("Nemocnica Martin", 
+          +"Martin", "NMT", bratislava.Id);                              
+       61 +        var hospitalKosice = new Hospital("Nemocnica Kosice", 
+          +"Kosice", "NKE", kosice.Id);                                  
+       62 +        db.Hospitals.AddRange(hospitalBratislava, hospitalMart
+          +in, hospitalKosice);                                          
+       63 +        await db.SaveChangesAsync(ct);                        
+       64 +                                                              
+       65 +        var seeder = new Seeder(db, settings, shelfLife, today
+          +);                                                            
+       66 +                                                              
+       67 +        seeder.AddStockDonors(bratislava.Id, BratislavaStock);
+       68 +        seeder.AddStockDonors(kosice.Id, KosiceStock);        
+       69 +        seeder.AddDonorsWithoutDonation(bratislava.Id, 7);    
+       70 +        seeder.AddDonorsWithoutDonation(kosice.Id, 7);        
+       71 +        seeder.AddEdgeCaseDonors(bratislava.Id, kosice.Id);   
+       72 +                                                              
+       73 +        var twoMonthsAgo = new DateOnly(today.Year, today.Mont
+          +h, 1).AddMonths(-2);                                          
+       74 +        var lastMonth = new DateOnly(today.Year, today.Month, 
+          +1).AddMonths(-1);                                             
+       75 +                                                              
+       76 +        var bratislavaHistory = new[]                         
+       77 +        {                                                     
+       78 +            seeder.AddReleasedDonation(bratislava.Id, "A+", tw
+          +oMonthsAgo.AddDays(2)),                                       
+       79 +            seeder.AddReleasedDonation(bratislava.Id, "A+", tw
+          +oMonthsAgo.AddDays(2)),                                       
+       80 +            seeder.AddReleasedDonation(bratislava.Id, "A-", tw
+          +oMonthsAgo.AddDays(2))                                        
+       81 +        };                                                    
+       82 +        var kosiceHistory = new[]                             
+       83 +        {                                                     
+       84 +            seeder.AddReleasedDonation(kosice.Id, "O+", twoMon
+          +thsAgo.AddDays(20)),                                          
+       85 +            seeder.AddReleasedDonation(kosice.Id, "O-", twoMon
+          +thsAgo.AddDays(20))                                           
+       86 +        };                                                    
+       87 +                                                              
+       88 +        await db.SaveChangesAsync(ct);                        
+       89 +                                                              
+       90 +        IssueHistorical(db, BloodRequest.Create(hospitalMartin
+          +.Id, bratislava.Id, ComponentType.RedCells,                   
+       91 +                BloodGroup.Parse("A+"), 3, Priority.Routine, "
+          +Planovana operacia kolena",                                   
+       92 +                At(twoMonthsAgo.AddDays(9), 9)),              
+       93 +            UnitsOf(bratislavaHistory, ComponentType.RedCells)
+          +, new RedCellCompatibility(),                                 
+       94 +            At(twoMonthsAgo.AddDays(9), 11), At(twoMonthsAgo.A
+          +ddDays(10), 8, 30));                                          
+       95 +                                                              
+       96 +        IssueHistorical(db, BloodRequest.Create(hospitalKosice
+          +.Id, kosice.Id, ComponentType.Plasma,                         
+       97 +                BloodGroup.Parse("O-"), 2, Priority.Urgent, "K
+          +orekcia koagulopatie po operacii",                            
+       98 +                At(twoMonthsAgo.AddDays(24), 14)),            
+       99 +            UnitsOf(kosiceHistory, ComponentType.Plasma), new 
+          +PlasmaCompatibility(),                                        
+      100 +            At(twoMonthsAgo.AddDays(24), 14, 30), At(twoMonths
+          +Ago.AddDays(24), 16)));                                       
+      101 +                                                              
+      102 +        IssueHistorical(db, BloodRequest.Create(hospitalKosice
+          +.Id, kosice.Id, ComponentType.RedCells,                       
+      103 +                BloodGroup.Parse("O+"), 2, Priority.Routine, "
+          +Transfuzia pri chemoterapii",                                 
+      104 +                At(lastMonth.AddDays(4), 10)),                
+      105 +            UnitsOf(kosiceHistory, ComponentType.RedCells), ne
+          +w RedCellCompatibility(),                                     
+      106 +            At(lastMonth.AddDays(4), 12), At(lastMonth.AddDays
+          +(5), 9));                                                     
+      107 +                                                              
+      108 +        IssueHistorical(db, BloodRequest.Create(hospitalBratis
+          +lava.Id, bratislava.Id, ComponentType.Plasma,                 
+      109 +                BloodGroup.Parse("A+"), 3, Priority.Routine, "
+          +Planovana plazmafereza",                                      
+      110 +                At(lastMonth.AddDays(11), 8)),                
+      111 +            UnitsOf(bratislavaHistory, ComponentType.Plasma), 
+          +new PlasmaCompatibility(),                                    
+      112 +            At(lastMonth.AddDays(11), 9), At(lastMonth.AddDays
+          +(12), 7, 45));                                                
+      113 +                                                              
+      114 +        db.BloodRequests.Add(BloodRequest.Create(hospitalMarti
+          +n.Id, bratislava.Id, ComponentType.RedCells,                  
+      115 +            BloodGroup.Parse("B+"), 2, Priority.Routine, "Plan
+          +ovana operacia bedroveho klbu",                               
+      116 +            At(today.AddDays(-1), 13)));                      
+      117 +                                                              
+      118 +        db.BloodRequests.Add(BloodRequest.Create(hospitalKosic
+          +e.Id, kosice.Id, ComponentType.RedCells,                      
+      119 +            BloodGroup.Parse("O-"), 2, Priority.Urgent, "Akutn
+          +e krvacanie po porode",                                       
+      120 +            At(today.AddDays(-1), 21, 40)));                  
+      121 +                                                              
+      122 +        var onHold = BloodRequest.Create(hospitalBratislava.Id
+          +, bratislava.Id, ComponentType.RedCells,                      
+      123 +            BloodGroup.Parse("O-"), 4, Priority.Routine, "Plan
+          +ovana operacia, cakame na doplnenie zasob O-",                
+      124 +            At(today.AddDays(-2), 10));                       
+      125 +        onHold.PutOnHold(HoldReason.CriticalStock);           
+      126 +        db.BloodRequests.Add(onHold);                         
+      127 +                                                              
+      128 +        await db.SaveChangesAsync(ct);                        
+      129 +        await transaction.CommitAsync(ct);                    
+      130 +    }                                                         
+      131 +                                                              
+      132 +    private static void IssueHistorical(HemaFlowDbContext db, 
+          +BloodRequest request, IEnumerable<BloodUnit> units,           
+      133 +        IComponentCompatibility compatibility, DateTimeOffset 
+          +allocatedAt, DateTimeOffset issuedAt)                         
+      134 +    {                                                         
+      135 +        foreach (var unit in units) unit.AllocateTo(request, c
+          +ompatibility, allocatedAt);                                   
+      136 +        request.CompleteAllocation();                         
+      137 +        request.Issue(issuedAt);                              
+      138 +        db.BloodRequests.Add(request);                        
+      139 +    }                                                         
+      140 +                                                              
+      141 +    private static IEnumerable<BloodUnit> UnitsOf(IEnumerable<
+          +Donation> donations, ComponentType componentType) =>          
+      142 +        donations.Select(d => d.Units.Single(u => u.ComponentT
+          +ype == componentType));                                       
+      143 +                                                              
+      144 +    private static DateTimeOffset At(DateOnly date, int hour, 
+          +int minute = 0) =>                                            
+      145 +        SlovakTime.StartOfDay(date).AddHours(hour).AddMinutes(
+          +minute);                                                      
+      146 +                                                              
+      147 +    private sealed class Seeder(HemaFlowDbContext db, Donation
+          +Settings settings, ShelfLifeSettings shelfLife,               
+      148 +        DateOnly today)                                       
+      149 +    {                                                         
+      150 +        private int _index;                                   
+      151 +                                                              
+      152 +        public void AddStockDonors(int establishmentId, IEnume
+          +rable<(string Group, int Count)> stock)                       
+      153 +        {                                                     
+      154 +            foreach (var (group, count) in stock)             
+      155 +            {                                                 
+      156 +                for (var i = 0; i < count; i++)               
+      157 +                {                                             
+      158 +                    var n = _index;                           
+      159 +                    var donor = RegisterGenerated(establishmen
+          +tId, group, n % 3 != 2);                                      
+      160 +                    Release(Donate(donor, today.AddDays(-(3 + 
+          +n * 5 % 36)), Volumes[n % Volumes.Length]));                  
+      161 +                }                                             
+      162 +            }                                                 
+      163 +        }                                                     
+      164 +                                                              
+      165 +        public void AddDonorsWithoutDonation(int establishment
+          +Id, int count)                                                
+      166 +        {                                                     
+      167 +            for (var i = 0; i < count; i++)                   
+      168 +                RegisterGenerated(establishmentId, AllGroups[(
+          +i * 3 + establishmentId) % AllGroups.Length], i % 2 == 0);    
+      169 +        }                                                     
+      170 +                                                              
+      171 +        public Donation AddReleasedDonation(int establishmentI
+          +d, string group, DateOnly date)                               
+      172 +        {                                                     
+      173 +            var donor = RegisterGenerated(establishmentId, gro
+          +up, true);                                                    
+      174 +            var donation = Donate(donor, date, 450);          
+      175 +            Release(donation);                                
+      176 +            return donation;                                  
+      177 +        }                                                     
+      178 +                                                              
+      179 +        public void AddEdgeCaseDonors(int bratislavaId, int ko
+          +siceId)                                                       
+      180 +        {                                                     
+      181 +            var hruby = Register("Peter", "Hruby", today.AddYe
+          +ars(-41).AddDays(-75), "A+", bratislavaId,                    
+      182 +                "peter.hruby@example.sk", today);             
+      183 +            Release(Donate(hruby, today.AddDays(-89), 450));  
+      184 +                                                              
+      185 +            var zelenakova = Register("Maria", "Zelenakova", t
+          +oday.AddYears(-33).AddDays(-140), "O+", kosiceId,             
+      186 +                "maria.zelenakova@example.sk", today);        
+      187 +            Release(Donate(zelenakova, today.AddDays(-90), 450
+          +));                                                           
+      188 +                                                              
+      189 +            var bielik = Register("Tomas", "Bielik", today.Add
+          +Years(-27).AddDays(-12), "B-", bratislavaId,                  
+      190 +                "tomas.bielik@example.sk", today);            
+      191 +            Donate(bielik, today.AddDays(-1), 460);           
+      192 +                                                              
+      193 +            var mrazova = Register("Zuzana", "Mrazova", today.
+          +AddYears(-46).AddDays(-210), "AB+", kosiceId,                 
+      194 +                null, today);                                 
+      195 +            Release(Donate(mrazova, today.AddDays(-45), 450));
+      196 +                                                              
+      197 +            var sokol = Register("Martin", "Sokol", today.AddY
+          +ears(-38).AddDays(-30), "O-", bratislavaId,                   
+      198 +                "martin.sokol@example.sk", today);            
+      199 +            var sokolDonation = Donate(sokol, today.AddDays(-2
+          +0), 450);                                                     
+      200 +            Release(sokolDonation);                           
+      201 +            sokolDonation.Units.Single(u => u.ComponentType ==
+          + ComponentType.RedCells)                                      
+      202 +                .Discard("Poskodeny vak pri centrifugacii");  
+      203 +                                                              
+      204 +            var starosta = Register("Jozef", "Starosta", today
+          +.AddYears(-(settings.MaxAge + 1)).AddDays(-40), "A-",         
+      205 +                kosiceId, null, today.AddYears(-3));          
+      206 +            Release(Donate(starosta, today.AddDays(-200), 450)
+          +);                                                            
+      207 +        }                                                     
+      208 +                                                              
+      209 +        private Donor RegisterGenerated(int establishmentId, s
+          +tring group, bool withEmail)                                  
+      210 +        {                                                     
+      211 +            var n = _index++;                                 
+      212 +            var female = n % 2 == 1;                          
+      213 +            var j = n / 2;                                    
+      214 +            var firstNames = female ? FemaleFirstNames : MaleF
+          +irstNames;                                                    
+      215 +            var firstName = firstNames[j % firstNames.Length];
+      216 +            var lastNames = LastNames[(j + j / firstNames.Leng
+          +th) % LastNames.Length];                                      
+      217 +            var lastName = female ? lastNames.Female : lastNam
+          +es.Male;                                                      
+      218 +            var dateOfBirth = today.AddYears(-(19 + n * 7 % 42
+          +)).AddDays(-(n * 37 % 365));                                  
+      219 +            var email = withEmail ? $"{firstName}.{lastName}{n
+          +}@example.sk" : null;                                         
+      220 +            return Register(firstName, lastName, dateOfBirth, 
+          +group, establishmentId, email, today);                        
+      221 +        }                                                     
+      222 +                                                              
+      223 +        private Donor Register(string firstName, string lastNa
+          +me, DateOnly dateOfBirth, string group,                       
+      224 +            int establishmentId, string? email, DateOnly regis
+          +teredOn)                                                      
+      225 +        {                                                     
+      226 +            var donor = Donor.Register(firstName, lastName, da
+          +teOfBirth, BloodGroup.Parse(group), establishmentId,          
+      227 +                email, registeredOn, settings);               
+      228 +            db.Donors.Add(donor);                             
+      229 +            return donor;                                     
+      230 +        }                                                     
+      231 +                                                              
+      232 +        private Donation Donate(Donor donor, DateOnly date, in
+          +t volumeMl) =>                                                
+      233 +            donor.RecordDonation(donor.BloodEstablishmentId, d
+          +ate, volumeMl, settings, shelfLife, today);                   
+      234 +                                                              
+      235 +        private static void Release(Donation donation) =>     
+      236 +            donation.RecordTestResult(true, "Vysetrenia v norm
+          +e", At(donation.Date.AddDays(1), 10));                        
+      237 +    }                                                         
+      238 +}                                                             
+
+● Now convert to CRLF, then build and test.
+
+● Bash(sed -i 's/\r$//; s/$/\r/' src/HemaFlow.Infrastructure/DbSeed.cs && file
+      src/HemaFlow.Infrastructure/DbSeed.cs && dotnet build 2>&1 | tail -5 &&
+      dotnet test 2>&1…)
+  ⎿  src/HemaFlow.Infrastructure/DbSeed.cs: ASCII text, with CRLF line term
+     inators
+     D:\HemaFlow\src\HemaFlow.Infrastructure\DbSeed.cs(100,84): error CS151
+     … +14 lines (ctrl+o to expand)
+  ⎿  1 file changed (binary, mode only, too large, or hidden by a rule or 
+     hook)
+     src\HemaFlow.Infrastructure\DbSeed.cs
+  ⎿  (timeout 6m 40s)
+
+● Extra parenthesis on line 100; fixing.
+
+● Bash(sed -n '100p' src/HemaFlow.Infrastructure/DbSeed.cs && sed -i
+      '100s/At(twoMonthsAgo.AddDays(24), 16)));/At(twoMonthsAgo.AddDays(24),
+      16));/' src/HemaFlow.Infras…)
+  ⎿              At(twoMonthsAgo.AddDays(24), 14, 30), At(twoMonthsAgo.AddD
+     ays(24), 16)));
+     src/HemaFlow.Infrastructure/DbSeed.cs: ASCII text
+     … +7 lines (ctrl+o to expand)
+  ⎿  1 file changed (binary, mode only, too large, or hidden by a rule or 
+     hook)
+     src\HemaFlow.Infrastructure\DbSeed.cs
+  ⎿  (timeout 6m 40s)
+
+● The build is clean, but that sed call dropped the CRLF endings. Restoring them
+  with perl:
+
+● Bash(perl -pi -e 's/\r?\n/\r\n/' src/HemaFlow.Infrastructure/DbSeed.cs && file
+      src/HemaFlow.Infrastructure/DbSeed.cs && grep -c $'\r$'
+      src/HemaFlow.Infrastructure/Db…)
+  ⎿  Error: Exit code 1
+     src/HemaFlow.Infrastructure/DbSeed.cs: ASCII text, with CRLF line 
+     terminators
+     0
+
+● Bash(od -c src/HemaFlow.Infrastructure/DbSeed.cs | head -3; tr -cd '\r' <
+      src/HemaFlow.Infrastructure/DbSeed.cs | wc -c; tr -cd '\n' <
+      src/HemaFlow.Infrastructure/Db…)
+  ⎿  0000000   u   s   i   n   g       H   e   m   a   F   l   o   w   .
+     D
+     0000020   o   m   a   i   n   ;  \r  \n   u   s   i   n   g       M
+     … +5 lines (ctrl+o to expand)
+
+● CRLF is fine on all 238 lines; the grep count was a quoting quirk. Next I'll
+  start the API for the first seed run.
+
+● Bash(dotnet run --project src/HemaFlow.Api > "C:/Users/rybak/AppData/Local/Tem
+      p/claude/s/377358511717/scratchpad/api1.log" 2>&1)
+  ⎿  Running in the background (↓ to manage)
+
+● Bash(L="C:/Users/rybak/AppData/Local/Temp/claude/s/377358511717/scratchpad/api
+      1.log"; for i in $(seq 1 60); do grep -qE "Now
+      listening|Unhandled|Exception" "$L" && b…)
+  ⎿  Using launch settings from src\HemaFlow.Api\Properties\launchSettings.
+     json...
+     Building...
+     … +10 lines (ctrl+o to expand)
+  ⎿  (timeout 2m 30s)
+
+● The API started without errors. Now the row counts and statuses:
+
+● Bash(cat > "C:/Users/rybak/AppData/Local/Temp/claude/s/377358511717/scratchpad
+      /check.sql" <<'EOF'
+      select 'blood_establishments' t, count(*) from blood_establishments…)
+  ⎿            t           | count
+     ----------------------+-------
+      blood_establishments |     2
+     … +70 lines (ctrl+o to expand)
+
+● All 8 groups have valid red cells and plasma in both stations. Next I'll stop
+  the API and start it a second time.
+
+● Stop Task
+  ⎿  dotnet run --project src/HemaFlow.Api > "C:/Users/rybak/AppData/Local/
+     Temp/claude/s/377358511717/scratchpad/api1.log" 2>&1 · stopped
+● PowerShell(Get-Process HemaFlow.Api -ErrorAction SilentlyContinue |
+            Select-Object Id, StartTime; (Get-NetTCPConnection -LocalPort 5246
+            -State Listen -ErrorAction SilentlyC…)
+  ⎿    Id StartTime
+       -- ---------
+     9964 12/16/2026 2:18:57 PM
+
+● HemaFlow.Api (PID 9964) is still running. It's the child process of my dotnet 
+  run, so I'll stop it by its PID.
+
+● PowerShell(Stop-Process -Id 9964 -Confirm:$false; Start-Sleep 1; Get-Process
+            HemaFlow.Api -ErrorAction SilentlyContinue)
+  ⎿  Error: Exit code 1
+
+● Bash(dotnet run --project src/HemaFlow.Api > "C:/Users/rybak/AppData/Local/Tem
+      p/claude/s/377358511717/scratchpad/api2.log" 2>&1)
+  ⎿  Running in the background (↓ to manage)
+
+● Bash(L="C:/Users/rybak/AppData/Local/Temp/claude/s/377358511717/scratchpad/api
+      2.log"; for i in $(seq 1 60); do grep -qE "Now
+      listening|Unhandled|Exception" "$L" && b…)
+  ⎿  Using launch settings from src\HemaFlow.Api\Properties\launchSettings.
+     json...
+     Building...
+     … +14 lines (ctrl+o to expand)
+  ⎿  (timeout 2m 30s)
+
+● The second start added nothing; the counts match. Stopping the API now:
+
+● Stop Task
+  ⎿  dotnet run --project src/HemaFlow.Api > "C:/Users/rybak/AppData/Local/
+     Temp/claude/s/377358511717/scratchpad/api2.log" 2>&1 · stopped
+
+● PowerShell($p = Get-Process HemaFlow.Api -ErrorAction SilentlyContinue; $p |
+            Select-Object Id, StartTime; if ($p) { $p | Stop-Process
+            -Confirm:$false }; Start-Sleep 1; "re…)
+  ⎿  remaining: 0
+
+● I wrote src/HemaFlow.Infrastructure/DbSeed.cs and ran it against the database.
+  dotnet build gives 0 warnings and 0 errors, all 143 tests in dotnet test
+  pass, and starting the API a second time added nothing. Both API runs are
+  stopped and nothing is committed. The file uses CRLF and creates everything
+  through the domain methods, with all dates counted from time.Today().
+
+  Rows after the first start (the same after the second):
+
+  ┌──────────────────────┬───────────────────────────────────────────────────┐
+  │        Table         │                       Rows                        │
+  ├──────────────────────┼───────────────────────────────────────────────────┤
+  │ blood_establishments │ 2 (BA, KE)                                        │
+  ├──────────────────────┼───────────────────────────────────────────────────┤
+  │ hospitals            │ 3 (Nemocnica Bratislava and Nemocnica Martin →    │
+  │                      │ BA, Nemocnica Kosice → KE)                        │
+  ├──────────────────────┼───────────────────────────────────────────────────┤
+  │ donors               │ 123                                               │
+  ├──────────────────────┼───────────────────────────────────────────────────┤
+  │ donations            │ 109 (108 Released, 1 Collected)                   │
+  ├──────────────────────┼───────────────────────────────────────────────────┤
+  │ blood_units          │ 218 (Available 205, Issued 10, Quarantined 2,     │
+  │                      │ Discarded 1)                                      │
+  ├──────────────────────┼───────────────────────────────────────────────────┤
+  │ blood_requests       │ 7                                                 │
+  └──────────────────────┴───────────────────────────────────────────────────┘
+
+  Donors:
+  - 98 stock donors: 50 in BA and 48 in KE, each with one donation 3–38 days ago
+    that passed testing. Every one of the 8 groups has at least 3 red cells and
+    3 plasma units in date in both stations.
+  - 14 donors with no donation: 7 per station, and 4 of each 7 have an email.
+  - 5 donors for the past requests: their units were all issued.
+  - 6 edge-case donors, listed below.
+
+  Edge-case donors (dates for today, 2026-12-16):
+
+  ┌─────────────┬───────────┬──────────────────────────────────────────────┐
+  │    Donor    │ Station / │                  Situation                   │
+  │             │   group   │                                              │
+  ├─────────────┼───────────┼──────────────────────────────────────────────┤
+  │ Peter Hruby │ BA, A+    │ donated 89 days ago, so he can't donate yet  │
+  ├─────────────┼───────────┼──────────────────────────────────────────────┤
+  │ Maria       │ KE, O+    │ donated 90 days ago, so she can donate again │
+  │ Zelenakova  │           │                                              │
+  ├─────────────┼───────────┼──────────────────────────────────────────────┤
+  │ Tomas       │ BA, B-    │ donated yesterday with no test result, so    │
+  │ Bielik      │           │ both units are in quarantine                 │
+  ├─────────────┼───────────┼──────────────────────────────────────────────┤
+  │ Zuzana      │           │ donated 45 days ago, so her red cells        │
+  │ Mrazova     │ KE, AB+   │ expired 3 days ago; her plasma is still      │
+  │             │           │ available                                    │
+  ├─────────────┼───────────┼──────────────────────────────────────────────┤
+  │ Martin      │           │ donated 20 days ago; his red cells were      │
+  │ Sokol       │ BA, O-    │ discarded ("Poskodeny vak pri                │
+  │             │           │ centrifugacii") and his plasma is available  │
+  ├─────────────┼───────────┼──────────────────────────────────────────────┤
+  │ Jozef       │           │ 66 years old, so over the max age;           │
+  │ Starosta    │ KE, A-    │ registered 3 years ago and donated 200 days  │
+  │             │           │ ago, at age 65                               │
+  └─────────────┴───────────┴──────────────────────────────────────────────┘
+
+  Hruby, Zelenakova and Starosta donated more than 42 days ago, so their red
+  cells are also past expiry. The units still have status Available, because the
+  domain has no job that discards expired units. So 4 red-cell units in total
+  are expired but marked Available.
+
+  Requests:
+  - New, routine: Nemocnica Martin (BA), red cells B+, 2 units, created
+    yesterday.
+  - New, urgent: Nemocnica Kosice (KE), red cells O-, 2 units, created
+    yesterday.
+  - On hold (CriticalStock): Nemocnica Bratislava (BA), red cells O-, 4 units,
+    created 2 days ago.
+  - Issued: 4 requests, using all of the past donors' units:
+
+  ┌──────────┬─────────┬───────────┬───────────────┬───────┐
+  │  Month   │ Station │ Component │ Patient group │ Units │
+  ├──────────┼─────────┼───────────┼───────────────┼───────┤
+  │ October  │ BA      │ red cells │ A+            │ 3     │
+  ├──────────┼─────────┼───────────┼───────────────┼───────┤
+  │ October  │ KE      │ plasma    │ O-            │ 2     │
+  ├──────────┼─────────┼───────────┼───────────────┼───────┤
+  │ November │ KE      │ red cells │ O+            │ 2     │
+  ├──────────┼─────────┼───────────┼───────────────┼───────┤
+  │ November │ BA      │ plasma    │ A+            │ 3     │
+  └──────────┴─────────┴───────────┴───────────────┴───────┘
+
+  The months are always the previous two calendar months, counted from today.
+
+  The seed checks for an existing blood establishment and stops if it finds one.
+  It runs in one transaction, so a failed run leaves nothing behind that would
+  block the next start. The two new requests are dated yesterday so that their
+  CreatedAt is never later than the moment the API starts.
+
+✻ Crunched for 4m 52s · done 3:17 PM

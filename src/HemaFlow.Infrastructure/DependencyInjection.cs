@@ -1,4 +1,5 @@
 using HemaFlow.Application;
+using HemaFlow.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,9 +21,12 @@ public static class DependencyInjection
         CancellationToken ct = default)
     {
         await using var scope = services.CreateAsyncScope();
-        var db =
-            scope.ServiceProvider.GetRequiredService<HemaFlowDbContext>();
+        var sp = scope.ServiceProvider;
+        var db = sp.GetRequiredService<HemaFlowDbContext>();
         await db.Database.MigrateAsync(ct);
+        await DbSeed.SeedAsync(db, sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<DonationSettings>(),
+            sp.GetRequiredService<ShelfLifeSettings>(), ct);
     }
 }
 
