@@ -33,6 +33,7 @@ public class BloodRequest
     public DateTimeOffset? IssuedAt { get; private set; }
     public DateOnly? IssueDate { get; private set; }
     public IReadOnlyCollection<BloodUnit> Units => _units;
+    public uint Version { get; private set; }
 
     public BloodGroup? PatientBloodGroup =>
         PatientAboGroup.HasValue ? new BloodGroup(PatientAboGroup.Value, PatientIsRhDPositive ?? false) : null;
