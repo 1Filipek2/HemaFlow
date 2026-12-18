@@ -1,3 +1,4 @@
+using HemaFlow.Application;
 using HemaFlow.Domain;
 using HemaFlow.Infrastructure;
 
@@ -12,6 +13,7 @@ var shelfLife = builder.Configuration.GetSection("HemaFlow:ShelfLife").Get<Shelf
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(donation);
 builder.Services.AddSingleton(shelfLife);
+builder.Services.AddApplication();
 builder.Services.AddInfrastructure(connectionString);
 
 builder.Services.AddControllers();
