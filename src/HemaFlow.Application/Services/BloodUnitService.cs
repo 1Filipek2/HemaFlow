@@ -44,10 +44,11 @@ public sealed class BloodUnitService(IHemaFlowDbContext db, ICurrentUser current
             .ToPagedResultAsync(filter, ct);
     }
 
-    public Task<BloodUnitResponse?> GetAsync(int id, CancellationToken ct) =>
-        VisibleToCurrentUser().Where(u => u.Id == id)
+    public async Task<BloodUnitResponse> GetAsync(int id, CancellationToken ct) =>
+        await VisibleToCurrentUser().Where(u => u.Id == id)
             .Select(BloodUnitResponse.Projection(time.Today()))
-            .FirstOrDefaultAsync(ct);
+            .FirstOrDefaultAsync(ct)
+        ?? throw new NotFoundException(nameof(BloodUnit), id);
 
     private IQueryable<BloodUnit> VisibleToCurrentUser()
     {

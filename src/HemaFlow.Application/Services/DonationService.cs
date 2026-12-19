@@ -7,23 +7,25 @@ namespace HemaFlow.Application.Services;
 public sealed class DonationService(IHemaFlowDbContext db, ICurrentUser currentUser, TimeProvider time,
     DonationSettings settings, ShelfLifeSettings shelfLife)
 {
-    public async Task<IReadOnlyList<DonationResponse>?> ListForDonorAsync(int donorId, CancellationToken ct)
+    public async Task<IReadOnlyList<DonationResponse>> ListForDonorAsync(int donorId, CancellationToken ct)
     {
-        if (!await db.Donors.AnyAsync(d => d.Id == donorId, ct)) return null;
+        if (!await db.Donors.AnyAsync(d => d.Id == donorId, ct))
+            throw new NotFoundException(nameof(Donor), donorId);
 
         var donations = db.Donations.Where(d => d.DonorId == donorId)
             .OrderByDescending(d => d.Date).ThenByDescending(d => d.Id);
         return await ToResponses(donations).ToListAsync(ct);
     }
 
-    public Task<DonationResponse?> GetAsync(int id, CancellationToken ct) =>
-        ToResponses(db.Donations.Where(d => d.Id == id)).FirstOrDefaultAsync(ct);
+    public async Task<DonationResponse> GetAsync(int id, CancellationToken ct) =>
+        await ToResponses(db.Donations.Where(d => d.Id == id)).FirstOrDefaultAsync(ct)
+        ?? throw new NotFoundException(nameof(Donation), id);
 
-    public async Task<DonationResponse?> RecordAsync(int donorId, RecordDonationRequest r, CancellationToken ct)
+    public async Task<DonationResponse> RecordAsync(int donorId, RecordDonationRequest r, CancellationToken ct)
     {
         var bloodEstablishmentId = CurrentEstablishmentId();
-        var donor = await db.Donors.Include(d => d.Donations).FirstOrDefaultAsync(d => d.Id == donorId, ct);
-        if (donor is null) return null;
+        var donor = await db.Donors.Include(d => d.Donations).FirstOrDefaultAsync(d => d.Id == donorId, ct)
+            ?? throw new NotFoundException(nameof(Donor), donorId);
 
         var donation = donor.RecordDonation(bloodEstablishmentId, r.Date!.Value, r.VolumeMl, settings, shelfLife,
             time.Today());
@@ -31,11 +33,9 @@ public sealed class DonationService(IHemaFlowDbContext db, ICurrentUser currentU
         return await GetAsync(donation.Id, ct);
     }
 
-    public async Task<DonationResponse?> UpdateAsync(int id, RecordDonationRequest r, CancellationToken ct)
+    public async Task<DonationResponse> UpdateAsync(int id, RecordDonationRequest r, CancellationToken ct)
     {
         var donation = await LoadOwnedAsync(id, ct);
-        if (donation is null) return null;
-
         var otherDates = await db.Donations
             .Where(d => d.DonorId == donation.DonorId && d.Id != id)
             .Select(d => d.Date)
@@ -46,22 +46,20 @@ public sealed class DonationService(IHemaFlowDbContext db, ICurrentUser currentU
         return await GetAsync(id, ct);
     }
 
-    public async Task<DonationResponse?> RecordTestResultAsync(int id, RecordTestResultRequest r,
-        CancellationToken ct)
+    public async Task<DonationResponse> RecordTestResultAsync(int id, RecordTestResultRequest r, CancellationToken ct)
     {
         var donation = await LoadOwnedAsync(id, ct);
-        if (donation is null) return null;
-
         donation.RecordTestResult(r.Passed!.Value, r.Note, time.GetUtcNow());
         await db.SaveChangesAsync(ct);
         return await GetAsync(id, ct);
     }
 
-    private async Task<Donation?> LoadOwnedAsync(int id, CancellationToken ct)
+    private async Task<Donation> LoadOwnedAsync(int id, CancellationToken ct)
     {
         var bloodEstablishmentId = CurrentEstablishmentId();
         return await db.Donations.Include(d => d.Donor).Include(d => d.Units)
-            .FirstOrDefaultAsync(d => d.Id == id && d.BloodEstablishmentId == bloodEstablishmentId, ct);
+            .FirstOrDefaultAsync(d => d.Id == id && d.BloodEstablishmentId == bloodEstablishmentId, ct)
+            ?? throw new NotFoundException(nameof(Donation), id);
     }
 
     private int CurrentEstablishmentId() => currentUser.BloodEstablishmentId

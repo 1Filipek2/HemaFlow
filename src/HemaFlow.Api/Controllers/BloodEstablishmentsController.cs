@@ -13,6 +13,6 @@ public sealed class BloodEstablishmentsController(BloodEstablishmentService esta
     public Task<IReadOnlyList<BloodEstablishmentResponse>> List(CancellationToken ct) => establishments.ListAsync(ct);
 
     [HttpGet("{id:int}")]
-    public async Task<ActionResult<BloodEstablishmentResponse>> Get(int id, CancellationToken ct) =>
-        await establishments.GetAsync(id, ct) is { } establishment ? establishment : NotFound();
+    public Task<BloodEstablishmentResponse> Get(int id, CancellationToken ct) =>
+        establishments.GetAsync(id, ct);
 }

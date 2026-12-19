@@ -21,9 +21,14 @@ builder.Services.AddInfrastructure(connectionString);
 
 builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = ErrorCodes.ApplyCode);
+builder.Services.AddExceptionHandler<HemaFlowExceptionHandler>();
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
 
 if (app.Environment.IsDevelopment())
 {

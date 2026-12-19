@@ -15,8 +15,8 @@ public sealed class BloodRequestsController(BloodRequestService bloodRequests) :
         bloodRequests.ListAsync(filter, ct);
 
     [HttpGet("{id:int}")]
-    public async Task<ActionResult<BloodRequestResponse>> Get(int id, CancellationToken ct) =>
-        await bloodRequests.GetAsync(id, ct) is { } bloodRequest ? bloodRequest : NotFound();
+    public Task<BloodRequestResponse> Get(int id, CancellationToken ct) =>
+        bloodRequests.GetAsync(id, ct);
 
     [HttpPost]
     public async Task<ActionResult<BloodRequestResponse>> Create(CreateBloodRequest request, CancellationToken ct)
@@ -26,7 +26,6 @@ public sealed class BloodRequestsController(BloodRequestService bloodRequests) :
     }
 
     [HttpPut("{id:int}")]
-    public async Task<ActionResult<BloodRequestResponse>> Update(int id, UpdateBloodRequest request,
-        CancellationToken ct) =>
-        await bloodRequests.UpdateAsync(id, request, ct) is { } bloodRequest ? bloodRequest : NotFound();
+    public Task<BloodRequestResponse> Update(int id, UpdateBloodRequest request, CancellationToken ct) =>
+        bloodRequests.UpdateAsync(id, request, ct);
 }

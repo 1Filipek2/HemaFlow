@@ -49,10 +49,11 @@ public sealed class DonorService(IHemaFlowDbContext db, ICurrentUser currentUser
             .ToPagedResultAsync(filter, ct);
     }
 
-    public Task<DonorResponse?> GetAsync(int id, CancellationToken ct) =>
-        db.Donors.AsNoTracking().Where(d => d.Id == id)
+    public async Task<DonorResponse> GetAsync(int id, CancellationToken ct) =>
+        await db.Donors.AsNoTracking().Where(d => d.Id == id)
             .Select(DonorResponse.Projection(time.Today(), settings))
-            .FirstOrDefaultAsync(ct);
+            .FirstOrDefaultAsync(ct)
+        ?? throw new NotFoundException(nameof(Donor), id);
 
     public async Task<DonorResponse> RegisterAsync(RegisterDonorRequest r, CancellationToken ct)
     {
@@ -62,14 +63,12 @@ public sealed class DonorService(IHemaFlowDbContext db, ICurrentUser currentUser
             bloodEstablishmentId, r.Email, time.Today(), settings);
         db.Donors.Add(donor);
         await db.SaveChangesAsync(ct);
-        return (await GetAsync(donor.Id, ct))!;
+        return await GetAsync(donor.Id, ct);
     }
 
-    public async Task<DonorResponse?> UpdateAsync(int id, UpdateDonorRequest r, CancellationToken ct)
+    public async Task<DonorResponse> UpdateAsync(int id, UpdateDonorRequest r, CancellationToken ct)
     {
         var donor = await LoadOwnedAsync(id, ct, includeDonations: true);
-        if (donor is null) return null;
-
         await EnsureNotDuplicateAsync(r.FirstName, r.LastName, r.DateOfBirth!.Value, ct, id);
         donor.Update(r.FirstName, r.LastName, r.Email, r.DateOfBirth.Value, BloodGroup.Parse(r.BloodGroup),
             time.Today(), settings);
@@ -77,11 +76,9 @@ public sealed class DonorService(IHemaFlowDbContext db, ICurrentUser currentUser
         return await GetAsync(id, ct);
     }
 
-    public async Task<bool> DeleteAsync(int id, CancellationToken ct)
+    public async Task DeleteAsync(int id, CancellationToken ct)
     {
         var donor = await LoadOwnedAsync(id, ct);
-        if (donor is null) return false;
-
         var donationCount = await db.Donations.CountAsync(d => d.DonorId == id, ct);
         if (donationCount > 0)
             throw new RuleViolationException(DonorHasDonations, "Donor cannot be deleted",
@@ -89,18 +86,17 @@ public sealed class DonorService(IHemaFlowDbContext db, ICurrentUser currentUser
 
         db.Donors.Remove(donor);
         await db.SaveChangesAsync(ct);
-        return true;
     }
 
     private int CurrentEstablishmentId() => currentUser.BloodEstablishmentId
         ?? throw new InvalidInputException("The operation requires a lab technician with a blood establishment.");
 
-    private async Task<Donor?> LoadOwnedAsync(int id, CancellationToken ct, bool includeDonations = false)
+    private async Task<Donor> LoadOwnedAsync(int id, CancellationToken ct, bool includeDonations = false)
     {
         var bloodEstablishmentId = CurrentEstablishmentId();
         IQueryable<Donor> q = includeDonations ? db.Donors.Include(d => d.Donations) : db.Donors;
-        var donor = await q.FirstOrDefaultAsync(d => d.Id == id, ct);
-        return donor?.BloodEstablishmentId == bloodEstablishmentId ? donor : null;
+        return await q.FirstOrDefaultAsync(d => d.Id == id && d.BloodEstablishmentId == bloodEstablishmentId, ct)
+            ?? throw new NotFoundException(nameof(Donor), id);
     }
 
     private async Task EnsureNotDuplicateAsync(string firstName, string lastName, DateOnly dateOfBirth,

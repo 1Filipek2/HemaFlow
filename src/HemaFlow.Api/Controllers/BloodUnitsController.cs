@@ -15,6 +15,6 @@ public sealed class BloodUnitsController(BloodUnitService bloodUnits) : Controll
         bloodUnits.ListAsync(filter, ct);
 
     [HttpGet("{id:int}")]
-    public async Task<ActionResult<BloodUnitResponse>> Get(int id, CancellationToken ct) =>
-        await bloodUnits.GetAsync(id, ct) is { } bloodUnit ? bloodUnit : NotFound();
+    public Task<BloodUnitResponse> Get(int id, CancellationToken ct) =>
+        bloodUnits.GetAsync(id, ct);
 }

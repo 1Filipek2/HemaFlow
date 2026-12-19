@@ -40,10 +40,11 @@ public sealed class BloodRequestService(IHemaFlowDbContext db, ICurrentUser curr
             .ToPagedResultAsync(filter, ct);
     }
 
-    public Task<BloodRequestResponse?> GetAsync(int id, CancellationToken ct) =>
-        VisibleToCurrentUser().Where(r => r.Id == id)
+    public async Task<BloodRequestResponse> GetAsync(int id, CancellationToken ct) =>
+        await VisibleToCurrentUser().Where(r => r.Id == id)
             .Select(BloodRequestResponse.Projection)
-            .FirstOrDefaultAsync(ct);
+            .FirstOrDefaultAsync(ct)
+        ?? throw new NotFoundException(nameof(BloodRequest), id);
 
     public async Task<BloodRequestResponse> CreateAsync(CreateBloodRequest r, CancellationToken ct)
     {
@@ -57,15 +58,15 @@ public sealed class BloodRequestService(IHemaFlowDbContext db, ICurrentUser curr
             ParsePatientGroup(r.PatientBloodGroup), r.Quantity, r.Priority!.Value, r.Note, time.GetUtcNow());
         db.BloodRequests.Add(request);
         await db.SaveChangesAsync(ct);
-        return (await GetAsync(request.Id, ct))!;
+        return await GetAsync(request.Id, ct);
     }
 
-    public async Task<BloodRequestResponse?> UpdateAsync(int id, UpdateBloodRequest r, CancellationToken ct)
+    public async Task<BloodRequestResponse> UpdateAsync(int id, UpdateBloodRequest r, CancellationToken ct)
     {
         var hospitalId = CurrentHospitalId();
         var request = await db.BloodRequests.Include(x => x.Units)
-            .FirstOrDefaultAsync(x => x.Id == id && x.HospitalId == hospitalId, ct);
-        if (request is null) return null;
+            .FirstOrDefaultAsync(x => x.Id == id && x.HospitalId == hospitalId, ct)
+            ?? throw new NotFoundException(nameof(BloodRequest), id);
 
         request.Update(r.ComponentType!.Value, ParsePatientGroup(r.PatientBloodGroup), r.Quantity, r.Priority!.Value,
             r.Note);

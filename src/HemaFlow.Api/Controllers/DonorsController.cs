@@ -15,8 +15,8 @@ public sealed class DonorsController(DonorService donors, DonationService donati
         donors.ListAsync(filter, ct);
 
     [HttpGet("{id:int}")]
-    public async Task<ActionResult<DonorResponse>> Get(int id, CancellationToken ct) =>
-        await donors.GetAsync(id, ct) is { } donor ? donor : NotFound();
+    public Task<DonorResponse> Get(int id, CancellationToken ct) =>
+        donors.GetAsync(id, ct);
 
     [HttpPost]
     public async Task<ActionResult<DonorResponse>> Register(RegisterDonorRequest request, CancellationToken ct)
@@ -26,23 +26,25 @@ public sealed class DonorsController(DonorService donors, DonationService donati
     }
 
     [HttpPut("{id:int}")]
-    public async Task<ActionResult<DonorResponse>> Update(int id, UpdateDonorRequest request, CancellationToken ct) =>
-        await donors.UpdateAsync(id, request, ct) is { } donor ? donor : NotFound();
+    public Task<DonorResponse> Update(int id, UpdateDonorRequest request, CancellationToken ct) =>
+        donors.UpdateAsync(id, request, ct);
 
     [HttpDelete("{id:int}")]
-    public async Task<IActionResult> Delete(int id, CancellationToken ct) =>
-        await donors.DeleteAsync(id, ct) ? NoContent() : NotFound();
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
+    {
+        await donors.DeleteAsync(id, ct);
+        return NoContent();
+    }
 
     [HttpGet("{id:int}/donations")]
-    public async Task<ActionResult<IReadOnlyList<DonationResponse>>> ListDonations(int id, CancellationToken ct) =>
-        await donations.ListForDonorAsync(id, ct) is { } list ? Ok(list) : NotFound();
+    public Task<IReadOnlyList<DonationResponse>> ListDonations(int id, CancellationToken ct) =>
+        donations.ListForDonorAsync(id, ct);
 
     [HttpPost("{id:int}/donations")]
     public async Task<ActionResult<DonationResponse>> RecordDonation(int id, RecordDonationRequest request,
         CancellationToken ct)
     {
         var donation = await donations.RecordAsync(id, request, ct);
-        if (donation is null) return NotFound();
         return CreatedAtAction(nameof(DonationsController.Get), "Donations", new { id = donation.Id }, donation);
     }
 }
