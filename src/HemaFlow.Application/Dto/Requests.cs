@@ -16,6 +16,14 @@ public sealed record UpdateDonorRequest(
     [Required, BloodGroupFormat] string BloodGroup,
     [EmailAddress, StringLength(200)] string? Email);
 
+public sealed record RecordDonationRequest(
+    [Required] DateOnly? Date,
+    [Range(200, 550, ErrorMessage = "Donation volume must be 200 to 550 ml.")] int VolumeMl);
+
+public sealed record RecordTestResultRequest(
+    [Required] bool? Passed,
+    [StringLength(500)] string? Note);
+
 public sealed class DonorFilter : Paging
 {
     [StringLength(100)]

@@ -7,6 +7,13 @@ public sealed record BloodEstablishmentResponse(int Id, string Name, string City
 
 public sealed record HospitalResponse(int Id, string Name, string City, string Code, int BloodEstablishmentId);
 
+public sealed record BloodUnitResponse(int Id, int DonationId, int BloodEstablishmentId, ComponentType ComponentType,
+    string BloodGroup, int VolumeMl, DateOnly ExpiryDate, bool IsExpired, BloodUnitStatus Status, int? BloodRequestId,
+    string? DiscardReason);
+
+public sealed record DonationResponse(int Id, int DonorId, int BloodEstablishmentId, DateOnly Date, int VolumeMl,
+    DonationStatus Status, DateTimeOffset? TestedAt, string? TestNote, IReadOnlyList<BloodUnitResponse> Units);
+
 public sealed record DonorResponse(int Id, string FirstName, string LastName, DateOnly DateOfBirth, string BloodGroup,
     string? Email, int BloodEstablishmentId, int DonationCount, DateOnly? LastDonationDate, Eligibility Eligibility,
     DateOnly? NextEligibleDate)

@@ -8,7 +8,7 @@ namespace HemaFlow.Api.Controllers;
 [ApiController]
 [Route("api/donors")]
 [Produces("application/json")]
-public sealed class DonorsController(DonorService donors) : ControllerBase
+public sealed class DonorsController(DonorService donors, DonationService donations) : ControllerBase
 {
     [HttpGet]
     public Task<PagedResult<DonorResponse>> List([FromQuery] DonorFilter filter, CancellationToken ct) =>
@@ -32,4 +32,17 @@ public sealed class DonorsController(DonorService donors) : ControllerBase
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct) =>
         await donors.DeleteAsync(id, ct) ? NoContent() : NotFound();
+
+    [HttpGet("{id:int}/donations")]
+    public async Task<ActionResult<IReadOnlyList<DonationResponse>>> ListDonations(int id, CancellationToken ct) =>
+        await donations.ListForDonorAsync(id, ct) is { } list ? Ok(list) : NotFound();
+
+    [HttpPost("{id:int}/donations")]
+    public async Task<ActionResult<DonationResponse>> RecordDonation(int id, RecordDonationRequest request,
+        CancellationToken ct)
+    {
+        var donation = await donations.RecordAsync(id, request, ct);
+        if (donation is null) return NotFound();
+        return CreatedAtAction(nameof(DonationsController.Get), "Donations", new { id = donation.Id }, donation);
+    }
 }
