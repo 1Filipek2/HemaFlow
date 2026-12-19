@@ -14,6 +14,12 @@ public static class EligibilityRule
                     ? Eligibility.IntervalDeferral
                     : Eligibility.Eligible;
 
+    private static readonly Expression<Func<IEnumerable<DateOnly>, DateOnly, DonationSettings, DateOnly?>>
+        NextEligibleDateDefinition = (donationDates, date, s) =>
+            donationDates.Any(d => d > date.AddDays(-s.MinIntervalDays))
+                ? donationDates.Max(d => (DateOnly?)d)!.Value.AddDays(s.MinIntervalDays)
+                : null;
+
     private static readonly Func<DateOnly, IEnumerable<DateOnly>, DateOnly, DonationSettings, Eligibility> Evaluated =
         Definition.Compile();
 
@@ -27,6 +33,15 @@ public static class EligibilityRule
         var body = LambdaInliner.Inline(Definition, DonorDateOfBirth(d), DonationDates(d), Expression.Constant(date),
             Expression.Constant(settings));
         return Expression.Lambda<Func<Donor, Eligibility>>(body, d);
+    }
+
+    public static Expression<Func<Donor, DateOnly?>> NextEligibleDateExpression(DateOnly date,
+        DonationSettings settings)
+    {
+        var d = Expression.Parameter(typeof(Donor), "d");
+        var body = LambdaInliner.Inline(NextEligibleDateDefinition, DonationDates(d), Expression.Constant(date),
+            Expression.Constant(settings));
+        return Expression.Lambda<Func<Donor, DateOnly?>>(body, d);
     }
 
     public static Expression<Func<Donor, bool>> Filter(bool eligible, DateOnly date, DonationSettings settings)

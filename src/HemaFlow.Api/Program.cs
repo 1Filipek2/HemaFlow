@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+using HemaFlow.Api.Http;
 using HemaFlow.Application;
 using HemaFlow.Domain;
 using HemaFlow.Infrastructure;
@@ -14,9 +16,11 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(donation);
 builder.Services.AddSingleton(shelfLife);
 builder.Services.AddApplication();
+builder.Services.AddScoped<ICurrentUser, FixedLabTechnician>();
 builder.Services.AddInfrastructure(connectionString);
 
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddOpenApi();
 
 var app = builder.Build();

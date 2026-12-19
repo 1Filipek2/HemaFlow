@@ -34,3 +34,8 @@ public readonly record struct BloodGroup(AboGroup Abo, bool IsRhDPositive)
 
     public override string ToString() => $"{Abo}{(IsRhDPositive ? "+" : "-")}";
 }
+
+public static class BloodGroupNotation
+{
+    public static string Format(AboGroup abo, bool isRhDPositive) => new BloodGroup(abo, isRhDPositive).ToString();
+}
