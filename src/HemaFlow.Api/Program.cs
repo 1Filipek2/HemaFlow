@@ -16,7 +16,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(donation);
 builder.Services.AddSingleton(shelfLife);
 builder.Services.AddApplication();
-builder.Services.AddScoped<ICurrentUser, FixedLabTechnician>();
+builder.Services.AddScoped<ICurrentUser, FixedUser>();
 builder.Services.AddInfrastructure(connectionString);
 
 builder.Services.AddControllers()

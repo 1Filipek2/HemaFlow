@@ -21,6 +21,21 @@ public sealed record BloodUnitResponse(int Id, int DonationId, int BloodEstablis
 public sealed record DonationResponse(int Id, int DonorId, int BloodEstablishmentId, DateOnly Date, int VolumeMl,
     DonationStatus Status, DateTimeOffset? TestedAt, string? TestNote, IReadOnlyList<BloodUnitResponse> Units);
 
+public sealed record BloodRequestResponse(int Id, int HospitalId, string HospitalName, int BloodEstablishmentId,
+    ComponentType ComponentType, string? PatientBloodGroup, int Quantity, Priority Priority, string? Note,
+    BloodRequestStatus Status, HoldReason? HoldReason, DateTimeOffset CreatedAt, DateTimeOffset? IssuedAt,
+    IReadOnlyList<int> AllocatedUnitIds)
+{
+    public static readonly Expression<Func<BloodRequest, BloodRequestResponse>> Projection =
+        r => new BloodRequestResponse(
+            r.Id, r.HospitalId, r.Hospital.Name, r.BloodEstablishmentId, r.ComponentType,
+            r.PatientAboGroup.HasValue
+                ? BloodGroupNotation.Format(r.PatientAboGroup.Value, r.PatientIsRhDPositive!.Value)
+                : null,
+            r.Quantity, r.Priority, r.Note, r.Status, r.HoldReason, r.CreatedAt, r.IssuedAt,
+            r.Units.OrderBy(u => u.Id).Select(u => u.Id).ToList());
+}
+
 public sealed record DonorResponse(int Id, string FirstName, string LastName, DateOnly DateOfBirth, string BloodGroup,
     string? Email, int BloodEstablishmentId, int DonationCount, DateOnly? LastDonationDate, Eligibility Eligibility,
     DateOnly? NextEligibleDate)

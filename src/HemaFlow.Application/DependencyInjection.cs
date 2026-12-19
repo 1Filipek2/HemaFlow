@@ -12,6 +12,7 @@ public static class DependencyInjection
         services.AddScoped<DonorService>();
         services.AddScoped<DonationService>();
         services.AddScoped<BloodUnitService>();
+        services.AddScoped<BloodRequestService>();
         return services;
     }
 }
