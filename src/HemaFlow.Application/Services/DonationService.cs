@@ -72,10 +72,6 @@ public sealed class DonationService(IHemaFlowDbContext db, ICurrentUser currentU
         var today = time.Today();
         return q.AsNoTracking().Select(d => new DonationResponse(
             d.Id, d.DonorId, d.BloodEstablishmentId, d.Date, d.VolumeMl, d.Status, d.TestedAt, d.TestNote,
-            d.Units.OrderBy(u => u.Id).Select(u => new BloodUnitResponse(
-                u.Id, u.DonationId, u.BloodEstablishmentId, u.ComponentType,
-                BloodGroupNotation.Format(u.BloodGroup.Abo, u.BloodGroup.IsRhDPositive),
-                u.VolumeMl, u.ExpiryDate, u.ExpiryDate < today, u.Status, u.BloodRequestId, u.DiscardReason))
-                .ToList()));
+            d.Units.AsQueryable().OrderBy(u => u.Id).Select(BloodUnitResponse.Projection(today)).ToList()));
     }
 }

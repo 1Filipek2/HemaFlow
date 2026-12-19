@@ -9,7 +9,14 @@ public sealed record HospitalResponse(int Id, string Name, string City, string C
 
 public sealed record BloodUnitResponse(int Id, int DonationId, int BloodEstablishmentId, ComponentType ComponentType,
     string BloodGroup, int VolumeMl, DateOnly ExpiryDate, bool IsExpired, BloodUnitStatus Status, int? BloodRequestId,
-    string? DiscardReason);
+    string? DiscardReason)
+{
+    public static Expression<Func<BloodUnit, BloodUnitResponse>> Projection(DateOnly today) =>
+        u => new BloodUnitResponse(
+            u.Id, u.DonationId, u.BloodEstablishmentId, u.ComponentType,
+            BloodGroupNotation.Format(u.BloodGroup.Abo, u.BloodGroup.IsRhDPositive),
+            u.VolumeMl, u.ExpiryDate, u.ExpiryDate < today, u.Status, u.BloodRequestId, u.DiscardReason);
+}
 
 public sealed record DonationResponse(int Id, int DonorId, int BloodEstablishmentId, DateOnly Date, int VolumeMl,
     DonationStatus Status, DateTimeOffset? TestedAt, string? TestNote, IReadOnlyList<BloodUnitResponse> Units);

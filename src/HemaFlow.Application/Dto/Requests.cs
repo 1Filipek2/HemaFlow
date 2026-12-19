@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using HemaFlow.Domain;
 
 namespace HemaFlow.Application.Dto;
 
@@ -37,5 +38,20 @@ public sealed class DonorFilter : Paging
     public bool? Eligible { get; set; }
 
     [Sort(SortableList.Donors)]
+    public string? Sort { get; set; }
+}
+
+public sealed class BloodUnitFilter : Paging
+{
+    [BloodGroupFormat]
+    public string? BloodGroup { get; set; }
+
+    public ComponentType? ComponentType { get; set; }
+
+    public BloodUnitStatus? Status { get; set; }
+
+    public DateOnly? ExpiresBy { get; set; }
+
+    [Sort(SortableList.BloodUnits)]
     public string? Sort { get; set; }
 }
