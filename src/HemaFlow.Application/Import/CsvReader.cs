@@ -21,6 +21,7 @@ public static class CsvReader
         var lineNumber = 1;
         while (await reader.ReadLineAsync(ct) is { } line)
         {
+            ct.ThrowIfCancellationRequested();
             lineNumber++;
             yield return MapLine(lineNumber, line, map);
         }
