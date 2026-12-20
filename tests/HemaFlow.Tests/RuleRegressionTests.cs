@@ -197,6 +197,47 @@ public class RuleRegressionTests
         Assert.Equal(TestData.Group("A+"), donor.BloodGroup);
     }
 
+    [Fact]
+    public void T30c_DonationBefore89DaysGivesNextEligibleDateTomorrow()
+    {
+        var donor = TestData.CreateDonor();
+        TestData.Donate(donor, TestData.Date("2026-09-03"));
+
+        Assert.Equal(TestData.Date("2026-12-02"), NextEligibleDate(donor));
+    }
+
+    [Fact]
+    public void T30c_DonationBefore90DaysGivesNoNextEligibleDate()
+    {
+        var donor = TestData.CreateDonor();
+        TestData.Donate(donor, TestData.Date("2026-09-02"));
+
+        Assert.Null(NextEligibleDate(donor));
+    }
+
+    [Fact]
+    public void T30c_DonorWithoutDonationsHasNoNextEligibleDate()
+    {
+        var donor = TestData.CreateDonor();
+
+        Assert.Null(NextEligibleDate(donor));
+    }
+
+    [Theory]
+    [InlineData("2026-06-01", "2026-11-21")]
+    [InlineData("2026-11-21", "2026-06-01")]
+    public void T30c_NextEligibleDateIsCountedFromLastDonation(string firstRecorded, string secondRecorded)
+    {
+        var donor = TestData.CreateDonor();
+        TestData.Donate(donor, TestData.Date(firstRecorded));
+        TestData.Donate(donor, TestData.Date(secondRecorded));
+
+        Assert.Equal(TestData.Date("2027-02-19"), NextEligibleDate(donor));
+    }
+
+    private static DateOnly? NextEligibleDate(Donor donor) =>
+        EligibilityRule.NextEligibleDateExpression(TestData.Today, TestData.Settings).Compile()(donor);
+
     private static void AssertEveryFormGives(Donor donor, DateOnly date, Eligibility expected, bool expectedEligible)
     {
         Assert.Equal(expected, donor.EligibilityOn(date, TestData.Settings));
