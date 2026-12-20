@@ -9,6 +9,7 @@ public static class ErrorCodes
     public const string UnsupportedMediaType = "UNSUPPORTED_MEDIA_TYPE";
     public const string ConcurrentUpdate = "CONCURRENT_UPDATE";
     public const string ConstraintViolation = "CONSTRAINT_VIOLATION";
+    public const string DatabaseUnavailable = "DATABASE_UNAVAILABLE";
     public const string InternalError = "INTERNAL_ERROR";
 
     public static string TypeUri(string code) => $"https://hemaflow.local/errors/{code}";
