@@ -4,12 +4,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HemaFlow.Application.Services;
 
-public sealed class AllocationService(IHemaFlowDbContext db, ICurrentUser currentUser,
-    BloodRequestService bloodRequests, IEnumerable<IComponentCompatibility> compatibilities, TimeProvider time)
+public sealed class AllocationService(IHemaFlowDbContext db, BloodRequestService bloodRequests,
+    IEnumerable<IComponentCompatibility> compatibilities, TimeProvider time)
 {
     public async Task<BloodRequestResponse> AllocateAsync(int bloodRequestId, CancellationToken ct)
     {
-        var request = await LoadOwnedAsync(bloodRequestId, ct);
+        var request = await bloodRequests.LoadForChangeAsync(bloodRequestId, ct);
         if (request.Status is not (BloodRequestStatus.New or BloodRequestStatus.OnHold))
             throw new RuleViolationException(RuleCodes.P3InvalidStatusTransition, "Blood request cannot be allocated",
                 $"The blood request is {request.Status}.");
@@ -31,15 +31,6 @@ public sealed class AllocationService(IHemaFlowDbContext db, ICurrentUser curren
 
         await db.SaveChangesAsync(ct);
         return await bloodRequests.GetAsync(bloodRequestId, ct);
-    }
-
-    private async Task<BloodRequest> LoadOwnedAsync(int id, CancellationToken ct)
-    {
-        var bloodEstablishmentId = currentUser.BloodEstablishmentId
-            ?? throw new InvalidInputException("The operation requires a lab technician with a blood establishment.");
-        return await db.BloodRequests.Include(r => r.Units)
-            .FirstOrDefaultAsync(r => r.Id == id && r.BloodEstablishmentId == bloodEstablishmentId, ct)
-            ?? throw new NotFoundException(nameof(BloodRequest), id);
     }
 
     private Task<List<BloodUnit>> LoadCandidatesAsync(BloodRequest request, DateOnly today, CancellationToken ct) =>

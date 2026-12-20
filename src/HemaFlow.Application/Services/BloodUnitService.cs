@@ -50,6 +50,15 @@ public sealed class BloodUnitService(IHemaFlowDbContext db, ICurrentUser current
             .FirstOrDefaultAsync(ct)
         ?? throw new NotFoundException(nameof(BloodUnit), id);
 
+    public async Task<BloodUnitResponse> DiscardAsync(int id, DiscardBloodUnitRequest r, CancellationToken ct)
+    {
+        var unit = await VisibleToCurrentUser().AsTracking().FirstOrDefaultAsync(u => u.Id == id, ct)
+            ?? throw new NotFoundException(nameof(BloodUnit), id);
+        unit.Discard(r.Reason);
+        await db.SaveChangesAsync(ct);
+        return await GetAsync(id, ct);
+    }
+
     private IQueryable<BloodUnit> VisibleToCurrentUser()
     {
         var q = db.BloodUnits.AsNoTracking();

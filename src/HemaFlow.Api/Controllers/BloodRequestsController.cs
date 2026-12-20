@@ -33,4 +33,12 @@ public sealed class BloodRequestsController(BloodRequestService bloodRequests, A
     [HttpPost("{id:int}/allocation")]
     public Task<BloodRequestResponse> Allocate(int id, CancellationToken ct) =>
         allocation.AllocateAsync(id, ct);
+
+    [HttpPost("{id:int}/issue")]
+    public Task<BloodRequestResponse> Issue(int id, CancellationToken ct) =>
+        bloodRequests.IssueAsync(id, ct);
+
+    [HttpPost("{id:int}/cancellation")]
+    public Task<BloodRequestResponse> Cancel(int id, CancellationToken ct) =>
+        bloodRequests.CancelAsync(id, ct);
 }

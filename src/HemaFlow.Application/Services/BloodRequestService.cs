@@ -74,6 +74,26 @@ public sealed class BloodRequestService(IHemaFlowDbContext db, ICurrentUser curr
         return await GetAsync(id, ct);
     }
 
+    public async Task<BloodRequestResponse> IssueAsync(int id, CancellationToken ct)
+    {
+        var request = await LoadForChangeAsync(id, ct);
+        request.Issue(time.GetUtcNow());
+        await db.SaveChangesAsync(ct);
+        return await GetAsync(id, ct);
+    }
+
+    public async Task<BloodRequestResponse> CancelAsync(int id, CancellationToken ct)
+    {
+        var request = await LoadForChangeAsync(id, ct);
+        request.Cancel(time.GetUtcNow());
+        await db.SaveChangesAsync(ct);
+        return await GetAsync(id, ct);
+    }
+
+    internal async Task<BloodRequest> LoadForChangeAsync(int id, CancellationToken ct) =>
+        await VisibleToCurrentUser().AsTracking().Include(r => r.Units).FirstOrDefaultAsync(r => r.Id == id, ct)
+        ?? throw new NotFoundException(nameof(BloodRequest), id);
+
     private IQueryable<BloodRequest> VisibleToCurrentUser()
     {
         var q = db.BloodRequests.AsNoTracking();
