@@ -4,3 +4,4 @@
 | --- | --- | --- | --- | --- |
 | 16. 12. 2026 | Claude Code (Opus 5.5) | unit testy doménovej vrstvy (T01–T33b, 143 testov) | [2026-12-16-claude-code-domain-tests.txt](2026-12-16-claude-code-domain-tests.txt) | testy som prevzal bez zmien, overil som build |
 | 16. 12. 2026 | Claude Code (Opus 5.5) | ukážkové dáta pre databázu (DbSeed) | [2026-12-16-claude-code-db-seed.txt](2026-12-16-claude-code-db-seed.txt) | seed som prevzal bez zmien, overil som build, testy a dáta v databáze |
+| 20. 12. 2026 | Claude Code (Opus 5.5) | unit testy triedenia, stránkovania, formátu krvnej skupiny a najbližšieho odberu (T23–T23f, T30c, 37 testov) | [2026-12-20-claude-code-api-tests.txt](2026-12-20-claude-code-api-tests.txt) | testy som prevzal bez zmien, build a všetkých 180 testov prešlo |

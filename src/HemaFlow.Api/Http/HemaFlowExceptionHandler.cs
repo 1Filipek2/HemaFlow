@@ -1,0 +1,65 @@
+using HemaFlow.Application;
+using HemaFlow.Domain;
+using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace HemaFlow.Api.Http;
+
+public sealed class HemaFlowExceptionHandler(IProblemDetailsService problemDetails,
+    ILogger<HemaFlowExceptionHandler> logger) : IExceptionHandler
+{
+    public async ValueTask<bool> TryHandleAsync(HttpContext http, Exception exception, CancellationToken ct)
+    {
+        if (exception is OperationCanceledException && http.RequestAborted.IsCancellationRequested)
+        {
+            http.Response.StatusCode = StatusCodes.Status499ClientClosedRequest;
+            return true;
+        }
+
+        var problem = CreateProblem(exception);
+        if (problem.Status == StatusCodes.Status500InternalServerError)
+            logger.LogError(exception, "Unhandled exception");
+
+        http.Response.StatusCode = problem.Status!.Value;
+        return await problemDetails.TryWriteAsync(new ProblemDetailsContext
+        {
+            HttpContext = http,
+            ProblemDetails = problem,
+            Exception = exception,
+        });
+    }
+
+    private static ProblemDetails CreateProblem(Exception exception)
+    {
+        var (status, code, title, detail) = exception switch
+        {
+            RuleViolationException rule =>
+                (StatusCodes.Status409Conflict, rule.Code, rule.Title, rule.Message),
+            InvalidInputException =>
+                (StatusCodes.Status400BadRequest, ErrorCodes.InvalidInput, "Invalid input", exception.Message),
+            NotFoundException =>
+                (StatusCodes.Status404NotFound, ErrorCodes.NotFound, "Record not found", exception.Message),
+            DbUpdateConcurrencyException =>
+                (StatusCodes.Status409Conflict, ErrorCodes.ConcurrentUpdate,
+                    "Someone else changed the record in the meantime", "Load the record again and repeat the change."),
+            DbUpdateException =>
+                (StatusCodes.Status409Conflict, ErrorCodes.ConstraintViolation,
+                    "The operation violates database constraints",
+                    "The record is referenced by other records or violates uniqueness."),
+            _ =>
+                (StatusCodes.Status500InternalServerError, ErrorCodes.InternalError, "Unexpected server error",
+                    "The error was logged."),
+        };
+
+        var problem = new ProblemDetails
+        {
+            Status = status,
+            Title = title,
+            Detail = detail,
+            Type = ErrorCodes.TypeUri(code),
+        };
+        problem.Extensions["code"] = code;
+        return problem;
+    }
+}

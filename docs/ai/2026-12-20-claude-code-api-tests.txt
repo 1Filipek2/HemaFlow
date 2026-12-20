@@ -1,0 +1,329 @@
+ ▐▛███▛█   Claude Code v2.1.353
+▝▜██████▀  Opus 5.5 · Claude Pro
+ ▝▝   ▝▝   D:\HemaFlow
+
+
+❯ Write unit tests for the API branch of my project (branch                     
+  feat/api-endpoints). First read src/HemaFlow.Application/Sorting.cs,          
+  src/HemaFlow.Application/PagedResult.cs,                                      
+  src/HemaFlow.Application/Dto/BloodGroupFormatAttribute.cs,                    
+  src/HemaFlow.Domain/Eligibility.cs and the existing tests in                  
+  tests/HemaFlow.Tests so you use the real API and the same test style.         
+  Rules:                                                                        
+  Only change files in tests/HemaFlow.Tests. Do not change anything in src and  
+  do not change existing tests.                                                 
+  No git commands that change anything, I will commit myself.                   
+  English names, no comments in code, no new NuGet packages, no new project     
+  references, no InternalsVisibleTo, no reflection.                             
+  No database and no running API, only plain unit tests.                        
+  No DateTime.Now or random values, use TestData.Today and the helpers in       
+  TestData.cs.                                                                  
+  CRLF line endings, namespace HemaFlow.Tests, lines up to 120 characters,      
+  continuation lines indented by 8 spaces.                                      
+  I want tests that would fail if a rule breaks, not tests that just pass:      
+  every rejected case needs an accepted case too                                
+  no loops or ifs in tests, expected values written by hand                     
+  if a test fails because you think my code is wrong, do not change the test or 
+  src, stop and tell me                                                         
+  Test cases:                                                                   
+  SortingTests (new file)                                                       
+  T23 valid sort for donors: lastName ascending, -dateOfBirth descending,       
+  BLOODGROUP gives the field bloodGroup (letter case is ignored),               
+  -lastDonationDate descending; check both Field and Descending                 
+  T23b invalid sort for donors: firstName, --lastName, a single -, and          
+  expiryDate (a field of another list); TryParse is false and SortAttribute is  
+  not valid; expiryDate is valid for blood units                                
+  T23c empty sort (null and empty string) is valid for SortAttribute and        
+  ParseOrDefault returns the default, -createdAt for blood requests; a valid    
+  sort is used instead of the default                                           
+  T23d SortBy and ThenSortBy order ascending and descending, on a small         
+  in-memory list with AsQueryable; check the whole order of the items           
+  PagingTests (new file)                                                        
+  T23e PagedResult.TotalPages: 0 items gives 0 pages, 20 items with page size   
+  20 gives 1, 21 items gives 2                                                  
+  BloodGroupFormatTests (new file)                                              
+  T23f valid: null, empty string, O-, AB+, lower case ab+; invalid: C+, A, +,   
+  AB                                                                            
+  RuleRegressionTests (add to the existing file)                                
+  T30c NextEligibleDateExpression(...).Compile(), with Today 2026-12-01:        
+  donation on 2026-09-03 (89 days ago) gives 2026-12-02, donation on 2026-09-02 
+  (90 days ago) gives null, no donation gives null, donations on 2026-06-01     
+  and 2026-11-21 give 2027-02-19 (counted from the last one)                    
+  When you are done, run dotnet build and dotnet test and show me the number of 
+  passed tests. Then explain every test to me briefly in Slovak: what it        
+  checks and which rule would break if it failed.                               
+
+  Listed 1 directory (ctrl+o to expand)
+
+● Bash(cd /d/HemaFlow/tests/HemaFlow.Tests && for f in *.cs; do echo "=== $f";
+      cat "$f"; done)
+  ⎿  === AllocationTests.cs
+     using HemaFlow.Domain;
+     … +730 lines (ctrl+o to expand)
+
+  Listed 1 directory (ctrl+o to expand)
+  ⎿  Not run · auto mode's check had no usable answer
+
+● Bash(cd /d/HemaFlow && grep -rnE
+      "SortFields|SortAttribute|ParseOrDefault|ThenSortBy|SortBy\(" src
+      --include=*.cs; ls src/HemaFlow.Application src/HemaFlow.Applicati…)
+  ⎿  src/HemaFlow.Application/Services/BloodRequestService.cs:25:        va
+     r sort = SortOrder.ParseOrDefault(filter.Sort, SortFields.BloodRequest
+     s, new SortOrder("createdAt", true));
+     … +58 lines (ctrl+o to expand)
+
+  Read 1 file (ctrl+o to expand)
+
+● Bash(cat tests/HemaFlow.Tests/RuleRegressionTests.cs; echo; echo ====; tail -c
+      20 tests/HemaFlow.Tests/RuleRegressionTests.cs | xxd; head -c 4
+      tests/HemaFlow.Tests/T…)
+  ⎿  using HemaFlow.Domain;
+
+     namespace HemaFlow.Tests;
+     … +209 lines (ctrl+o to expand)
+
+  Searched for 1 pattern (ctrl+o to expand)
+
+● The API matches your description, so I'm writing the tests now.
+
+● Bash(cd /d/HemaFlow/tests/HemaFlow.Tests || exit 1
+      cat > SortingTests.cs <<'EOF'…)
+  ⎿  AllocationTests.cs:       ASCII text, with CRLF line terminators
+     BloodGroupFormatTests.cs: ASCII text, with CRLF line terminators
+     CompatibilityTests.cs:    ASCII text, with CRLF line terminators
+     … +25 lines (ctrl+o to expand)
+  ⎿  Created tests\HemaFlow.Tests\SortingTests.cs +103
+        1 +using HemaFlow.Application;                                   
+        2 +                                                              
+        3 +namespace HemaFlow.Tests;                                     
+        4 +                                                              
+        5 +public class SortingTests                                     
+        6 +{                                                             
+        7 +    private static readonly SortOrder NewestRequestsFirst = ne
+          +w("createdAt", true);                                         
+        8 +                                                              
+        9 +    private static readonly IQueryable<Item> Items = new[]    
+       10 +    {                                                         
+       11 +        new Item("B1", "B", 1),                               
+       12 +        new Item("A2", "A", 2),                               
+       13 +        new Item("B2", "B", 2),                               
+       14 +        new Item("A1", "A", 1),                               
+       15 +    }.AsQueryable();                                          
+       16 +                                                              
+       17 +    [Theory]                                                  
+       18 +    [InlineData("lastName", "lastName", false)]               
+       19 +    [InlineData("-dateOfBirth", "dateOfBirth", true)]         
+       20 +    [InlineData("BLOODGROUP", "bloodGroup", false)]           
+       21 +    [InlineData("-lastDonationDate", "lastDonationDate", true)
+          +]                                                             
+       22 +    public void T23_ValidDonorSortIsParsed(string text, string
+          + expectedField, bool expectedDescending)                      
+       23 +    {                                                         
+       24 +        var parsed = SortOrder.TryParse(text, SortFields.Donor
+          +s, out var sort);                                             
+       25 +                                                              
+       26 +        Assert.True(parsed);                                  
+       27 +        Assert.Equal(expectedField, sort.Field);              
+       28 +        Assert.Equal(expectedDescending, sort.Descending);    
+       29 +        Assert.True(new SortAttribute(SortableList.Donors).IsV
+          +alid(text));                                                  
+       30 +    }                                                         
+       31 +                                                              
+       32 +    [Theory]                                                  
+       33 +    [InlineData("firstName")]                                 
+       34 +    [InlineData("--lastName")]                                
+       35 +    [InlineData("-")]                                         
+       36 +    [InlineData("expiryDate")]                                
+       37 +    public void T23b_InvalidDonorSortIsRejected(string text)  
+       38 +    {                                                         
+       39 +        Assert.False(SortOrder.TryParse(text, SortFields.Donor
+          +s, out _));                                                   
+       40 +        Assert.False(new SortAttribute(SortableList.Donors).Is
+          +Valid(text));                                                 
+     … +63 lines (ctrl+o to expand)
+  ⎿  Created tests\HemaFlow.Tests\PagingTests.cs +17
+       1 +using HemaFlow.Application;                                    
+       2 +                                                               
+       3 +namespace HemaFlow.Tests;                                      
+       4 +                                                               
+       5 +public class PagingTests                                       
+       6 +{                                                              
+       7 +    [Theory]                                                   
+       8 +    [InlineData(0, 0)]                                         
+       9 +    [InlineData(20, 1)]                                        
+      10 +    [InlineData(21, 2)]                                        
+      11 +    public void T23e_TotalPagesIsRoundedUp(int totalCount, int 
+         +expectedPages)                                                 
+      12 +    {                                                          
+      13 +        var result = new PagedResult<string>([], 1, 20, totalCo
+         +unt);                                                          
+      14 +                                                               
+      15 +        Assert.Equal(expectedPages, result.TotalPages);        
+      16 +    }                                                          
+      17 +}                                                              
+  ⎿  Created tests\HemaFlow.Tests\BloodGroupFormatTests.cs +27
+       1 +using HemaFlow.Application.Dto;                                
+       2 +                                                               
+       3 +namespace HemaFlow.Tests;                                      
+       4 +                                                               
+       5 +public class BloodGroupFormatTests                             
+       6 +{                                                              
+       7 +    [Theory]                                                   
+       8 +    [InlineData(null)]                                         
+       9 +    [InlineData("")]                                           
+      10 +    [InlineData("O-")]                                         
+      11 +    [InlineData("AB+")]                                        
+      12 +    [InlineData("ab+")]                                        
+      13 +    public void T23f_EmptyOrKnownBloodGroupIsValid(string? text
+         +)                                                              
+      14 +    {                                                          
+      15 +        Assert.True(new BloodGroupFormatAttribute().IsValid(tex
+         +t));                                                           
+      16 +    }                                                          
+      17 +                                                               
+      18 +    [Theory]                                                   
+      19 +    [InlineData("C+")]                                         
+      20 +    [InlineData("A")]                                          
+      21 +    [InlineData("+")]                                          
+      22 +    [InlineData("AB")]                                         
+      23 +    public void T23f_UnknownOrIncompleteBloodGroupIsInvalid(str
+         +ing text)                                                      
+      24 +    {                                                          
+      25 +        Assert.False(new BloodGroupFormatAttribute().IsValid(te
+         +xt));                                                          
+      26 +    }                                                          
+      27 +}                                                              
+  ⎿  Updated tests\HemaFlow.Tests\RuleRegressionTests.cs +41
+      197          Assert.Equal(TestData.Group("A+"), donor.BloodGroup);
+      198      }
+      199 
+      200 +    [Fact]                                                    
+      201 +    public void T30c_DonationBefore89DaysGivesNextEligibleDate
+          +Tomorrow()                                                    
+      202 +    {                                                         
+      203 +        var donor = TestData.CreateDonor();                   
+      204 +        TestData.Donate(donor, TestData.Date("2026-09-03"));  
+      205 +                                                              
+      206 +        Assert.Equal(TestData.Date("2026-12-02"), NextEligible
+          +Date(donor));                                                 
+      207 +    }                                                         
+      208 +                                                              
+      209 +    [Fact]                                                    
+      210 +    public void T30c_DonationBefore90DaysGivesNoNextEligibleDa
+          +te()                                                          
+      211 +    {                                                         
+      212 +        var donor = TestData.CreateDonor();                   
+      213 +        TestData.Donate(donor, TestData.Date("2026-09-02"));  
+      214 +                                                              
+      215 +        Assert.Null(NextEligibleDate(donor));                 
+      216 +    }                                                         
+      217 +                                                              
+      218 +    [Fact]                                                    
+      219 +    public void T30c_DonorWithoutDonationsHasNoNextEligibleDat
+          +e()                                                           
+      220 +    {                                                         
+      221 +        var donor = TestData.CreateDonor();                   
+      222 +                                                              
+      223 +        Assert.Null(NextEligibleDate(donor));                 
+      224 +    }                                                         
+      225 +                                                              
+      226 +    [Theory]                                                  
+      227 +    [InlineData("2026-06-01", "2026-11-21")]                  
+      228 +    [InlineData("2026-11-21", "2026-06-01")]                  
+      229 +    public void T30c_NextEligibleDateIsCountedFromLastDonation
+          +(string firstRecorded, string secondRecorded)                 
+      230 +    {                                                         
+      231 +        var donor = TestData.CreateDonor();                   
+      232 +        TestData.Donate(donor, TestData.Date(firstRecorded)); 
+      233 +        TestData.Donate(donor, TestData.Date(secondRecorded));
+      234 +                                                              
+      235 +        Assert.Equal(TestData.Date("2027-02-19"), NextEligible
+          +Date(donor));                                                 
+      236 +    }                                                         
+     … +7 lines (ctrl+o to expand)
+  ⎿  (timeout 6m 40s)
+
+● All green. To check that the tests really fail when a rule breaks, I'll break
+  rules one at a time in a throwaway copy outside the repo.
+
+● Bash(S='C:/Users/rybak/AppData/Local/Temp/claude/s/283241668256/scratchpad/mut
+      '
+      mkdir -p "$S/src" "$S/tests" && cd /d/HemaFlow || exit 1…)
+  ⎿  ## case sensitive
+     SortingTests.T23_ValidDonorSortIsParsed(text: "BLOODGROUP", expectedFi
+     eld: "bloodGroup", expectedDescending: False) [FAIL]
+     … +63 lines (ctrl+o to expand)
+  ⎿  (timeout 10m)
+
+● The tests are written: the build has 0 warnings and 0 errors, and all 180 
+  tests pass (37 new test cases, 143 existing). No test pointed to a bug in your
+  code.
+
+  I only changed tests/HemaFlow.Tests: SortingTests.cs, PagingTests.cs and
+  BloodGroupFormatTests.cs are new, and T30c is added to RuleRegressionTests.cs.
+  Existing tests and src are unchanged, and nothing is committed.
+
+  I also broke the rules in 16 different ways, one at a time, in a temporary
+  copy outside the repo. At least one of the new tests failed every time.
+
+  One gap: T23c doesn't check that BloodRequestService really uses -createdAt as
+  its default. That value is written directly in the service, so the test
+  passes it in itself. If someone changed it in the service, T23c would still
+  pass. Checking it would need a test of the service itself.
+
+  Vysvetlenie testov
+
+  SortingTests
+
+  - T23 ValidDonorSortIsParsed: platné triedenie darcov sa správne rozloží na
+    pole a smer. Ak padne, nefunguje - pre zostupné poradie, ignorovanie
+    veľkosti písmen alebo prevod BLOODGROUP na bloodGroup.
+  - T23b InvalidDonorSortIsRejected: firstName, --lastName, - a expiryDate sa
+    odmietnu v TryParse aj v SortAttribute. Ak padne, API prijíma nepovolené
+    pole alebo zlý zápis.
+  - T23b ExpiryDateIsValidSortForBloodUnits: to isté expiryDate je platné pre
+    krvné jednotky. Ak padne, pomiešali sa zoznamy povolených polí alebo toto
+    pole v zozname chýba.
+  - T23c EmptyBloodRequestSortIsValidAndGivesDefault: null a prázdny text prejdú
+    validáciou a použije sa predvolené triedenie. Ak padne, triedenie prestalo
+    byť nepovinné.
+  - T23c ValidBloodRequestSortIsUsedInsteadOfDefault: platné triedenie má
+    prednosť pred predvoleným. Prípad createdAt overuje, že sa neprevezme
+    zostupný smer z predvolenej hodnoty. Ak padne, voľba používateľa sa
+    ignoruje.
+  - T23d SortByOrdersItems: kontroluje celé poradie položiek vzostupne aj
+    zostupne. Ak padne, smer triedenia je otočený alebo sa ignoruje.
+  - T23d ThenSortByOrdersItemsWithinSameGroup: kontroluje všetky štyri
+    kombinácie smerov. Ak padne, druhé triedenie nefunguje, ignoruje smer alebo
+    prepíše to prvé.
+
+  PagingTests
+
+  - T23e TotalPagesIsRoundedUp: 0 položiek dá 0 strán, 20 dá 1 a 21 dá 2. Ak
+    padne, počet strán sa nezaokrúhľuje nahor: posledná neúplná strana by
+    chýbala alebo by pribudla prázdna.
+
+  BloodGroupFormatTests
+
+  - T23f EmptyOrKnownBloodGroupIsValid: prejde prázdna hodnota, O-, AB+ aj ab+.
+    Ak padne, pole prestalo byť nepovinné alebo záleží na veľkosti písmen.
+  - T23f UnknownOrIncompleteBloodGroupIsInvalid: odmietne sa neznáma skupina C+,
+    chýbajúci Rh faktor (A, AB) aj samotné +. Ak padne, validácia prepúšťa
+    neplatné krvné skupiny.
+
+  RuleRegressionTests (T30c, dnes je 2026-12-01)
+
+  - DonationBefore89DaysGivesNextEligibleDateTomorrow: po odbere pred 89 dňami
+    môže darca darovať až zajtra, 2026-12-02. Ak padne, interval 90 dní je
+    skrátený alebo zle počítaný.
+  - DonationBefore90DaysGivesNoNextEligibleDate: presne po 90 dňoch už darca
+    môže darovať, výsledok je null. Ak padne, hranica je posunutá o deň,
+    napríklad >= namiesto >.
+  - DonorWithoutDonationsHasNoNextEligibleDate: darca bez odberov nemá žiadne
+    obmedzenie. Ak padne, pravidlo nezvláda prázdny zoznam odberov.
+  - NextEligibleDateIsCountedFromLastDonation: pri dvoch odberoch sa počíta od
+    neskoršieho, teda 2027-02-19. Odbery sa zadávajú v oboch poradiach. Ak
+    padne, počíta sa od najstaršieho odberu alebo podľa poradia zápisu, nie
+    podľa dátumu.
+
+✻ Worked for 3m 43s · done 10:49 AM

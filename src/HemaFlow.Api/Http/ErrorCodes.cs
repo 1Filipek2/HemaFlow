@@ -1,0 +1,35 @@
+namespace HemaFlow.Api.Http;
+
+public static class ErrorCodes
+{
+    public const string ValidationFailed = "VALIDATION_FAILED";
+    public const string InvalidInput = "INVALID_INPUT";
+    public const string NotFound = "NOT_FOUND";
+    public const string MethodNotAllowed = "METHOD_NOT_ALLOWED";
+    public const string UnsupportedMediaType = "UNSUPPORTED_MEDIA_TYPE";
+    public const string ConcurrentUpdate = "CONCURRENT_UPDATE";
+    public const string ConstraintViolation = "CONSTRAINT_VIOLATION";
+    public const string InternalError = "INTERNAL_ERROR";
+
+    public static string TypeUri(string code) => $"https://hemaflow.local/errors/{code}";
+
+    public static void ApplyCode(ProblemDetailsContext context)
+    {
+        var problem = context.ProblemDetails;
+        problem.Instance ??= context.HttpContext.Request.Path;
+        if (problem.Extensions.ContainsKey("code")) return;
+
+        var (code, title) = problem.Status switch
+        {
+            StatusCodes.Status400BadRequest => (ValidationFailed, "Invalid input"),
+            StatusCodes.Status404NotFound => (NotFound, "Record not found"),
+            StatusCodes.Status405MethodNotAllowed => (MethodNotAllowed, "Method not allowed"),
+            StatusCodes.Status415UnsupportedMediaType => (UnsupportedMediaType, "Unsupported request body format"),
+            _ => ($"HTTP_{problem.Status}", problem.Title),
+        };
+
+        problem.Title = title;
+        problem.Type = TypeUri(code);
+        problem.Extensions["code"] = code;
+    }
+}

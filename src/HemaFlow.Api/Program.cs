@@ -1,5 +1,9 @@
+using System.Text.Json.Serialization;
+using HemaFlow.Api.Http;
+using HemaFlow.Application;
 using HemaFlow.Domain;
 using HemaFlow.Infrastructure;
+using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -12,16 +16,26 @@ var shelfLife = builder.Configuration.GetSection("HemaFlow:ShelfLife").Get<Shelf
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(donation);
 builder.Services.AddSingleton(shelfLife);
+builder.Services.AddApplication();
+builder.Services.AddScoped<ICurrentUser, FixedUser>();
 builder.Services.AddInfrastructure(connectionString);
 
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = ErrorCodes.ApplyCode);
+builder.Services.AddExceptionHandler<HemaFlowExceptionHandler>();
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+    app.MapScalarApiReference();
 }
 
 app.UseHttpsRedirection();
