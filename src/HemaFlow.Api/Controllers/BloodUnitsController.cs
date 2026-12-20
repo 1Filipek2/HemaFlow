@@ -17,4 +17,8 @@ public sealed class BloodUnitsController(BloodUnitService bloodUnits) : Controll
     [HttpGet("{id:int}")]
     public Task<BloodUnitResponse> Get(int id, CancellationToken ct) =>
         bloodUnits.GetAsync(id, ct);
+
+    [HttpPost("{id:int}/discard")]
+    public Task<BloodUnitResponse> Discard(int id, DiscardBloodUnitRequest request, CancellationToken ct) =>
+        bloodUnits.DiscardAsync(id, request, ct);
 }

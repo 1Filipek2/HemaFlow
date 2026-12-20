@@ -1,4 +1,5 @@
 using HemaFlow.Application.Services;
+using HemaFlow.Domain;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace HemaFlow.Application;
@@ -13,6 +14,9 @@ public static class DependencyInjection
         services.AddScoped<DonationService>();
         services.AddScoped<BloodUnitService>();
         services.AddScoped<BloodRequestService>();
+        services.AddSingleton<IComponentCompatibility, RedCellCompatibility>();
+        services.AddSingleton<IComponentCompatibility, PlasmaCompatibility>();
+        services.AddScoped<AllocationService>();
         return services;
     }
 }

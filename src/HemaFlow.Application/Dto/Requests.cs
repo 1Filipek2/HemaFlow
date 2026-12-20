@@ -25,6 +25,9 @@ public sealed record RecordTestResultRequest(
     [Required] bool? Passed,
     [StringLength(500)] string? Note);
 
+public sealed record DiscardBloodUnitRequest(
+    [Required, StringLength(200, MinimumLength = 3)] string Reason);
+
 public sealed record CreateBloodRequest(
     [Required] ComponentType? ComponentType,
     [BloodGroupFormat] string? PatientBloodGroup,
