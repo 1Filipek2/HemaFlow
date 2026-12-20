@@ -1,3 +1,4 @@
+using HemaFlow.Application.Import;
 using HemaFlow.Application.Services;
 using HemaFlow.Domain;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,6 +19,8 @@ public static class DependencyInjection
         services.AddSingleton<IComponentCompatibility, PlasmaCompatibility>();
         services.AddScoped<AllocationService>();
         services.AddScoped<ReportService>();
+        services.AddSingleton<DonorCsvParser>();
+        services.AddScoped<DonorImportService>();
         return services;
     }
 }
