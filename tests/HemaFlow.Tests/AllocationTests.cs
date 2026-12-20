@@ -222,10 +222,10 @@ public class AllocationTests
     {
         var request = TestData.RedCellRequest("A+");
 
-        request.PutOnHold(HoldReason.CriticalStock);
+        request.PutOnHold(HoldReason.Shortage);
 
         Assert.Equal(BloodRequestStatus.OnHold, request.Status);
-        Assert.Equal(HoldReason.CriticalStock, request.HoldReason);
+        Assert.Equal(HoldReason.Shortage, request.HoldReason);
     }
 
     [Fact]

@@ -120,9 +120,9 @@ public static class DbSeed
             At(today.AddDays(-1), 21, 40)));
 
         var onHold = BloodRequest.Create(hospitalBratislava.Id, bratislava.Id, ComponentType.RedCells,
-            BloodGroup.Parse("O-"), 4, Priority.Routine, "Planovana operacia, cakame na doplnenie zasob O-",
+            BloodGroup.Parse("O-"), 8, Priority.Routine, "Planovana operacia, cakame na doplnenie zasob O-",
             At(today.AddDays(-2), 10));
-        onHold.PutOnHold(HoldReason.CriticalStock);
+        onHold.PutOnHold(HoldReason.Shortage);
         db.BloodRequests.Add(onHold);
 
         await db.SaveChangesAsync(ct);

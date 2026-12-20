@@ -44,6 +44,16 @@ app.UseAuthorization();
 
 app.MapControllers();
 
-await app.Services.InitializeDatabaseAsync();
+try
+{
+    await app.Services.InitializeDatabaseAsync();
+}
+catch (Exception ex) when (DatabaseErrors.IsUnavailable(ex))
+{
+    app.Logger.LogCritical("Database is not available. Start it with: docker compose up -d --wait. Reason: {Reason}",
+        ex.GetBaseException().Message);
+    return 1;
+}
 
 app.Run();
+return 0;

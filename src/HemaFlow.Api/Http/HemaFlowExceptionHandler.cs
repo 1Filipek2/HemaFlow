@@ -1,5 +1,6 @@
 using HemaFlow.Application;
 using HemaFlow.Domain;
+using HemaFlow.Infrastructure;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -12,8 +13,8 @@ public sealed class HemaFlowExceptionHandler(IProblemDetailsService problemDetai
     public async ValueTask<bool> TryHandleAsync(HttpContext http, Exception exception, CancellationToken ct)
     {
         var problem = CreateProblem(exception);
-        if (problem.Status == StatusCodes.Status500InternalServerError)
-            logger.LogError(exception, "Unhandled exception");
+        if (problem.Status >= StatusCodes.Status500InternalServerError)
+            logger.LogError(exception, "Request failed with {Code}", problem.Extensions["code"]);
 
         http.Response.StatusCode = problem.Status!.Value;
         return await problemDetails.TryWriteAsync(new ProblemDetailsContext
@@ -34,6 +35,9 @@ public sealed class HemaFlowExceptionHandler(IProblemDetailsService problemDetai
                 (StatusCodes.Status400BadRequest, ErrorCodes.InvalidInput, "Invalid input", exception.Message),
             NotFoundException =>
                 (StatusCodes.Status404NotFound, ErrorCodes.NotFound, "Record not found", exception.Message),
+            _ when DatabaseErrors.IsUnavailable(exception) =>
+                (StatusCodes.Status503ServiceUnavailable, ErrorCodes.DatabaseUnavailable,
+                    "Database is not available", "Try again later. Check the record before repeating a change."),
             DbUpdateConcurrencyException =>
                 (StatusCodes.Status409Conflict, ErrorCodes.ConcurrentUpdate,
                     "Someone else changed the record in the meantime", "Load the record again and repeat the change."),
