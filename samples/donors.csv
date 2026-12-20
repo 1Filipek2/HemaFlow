@@ -1,0 +1,10 @@
+firstName;lastName;dateOfBirth;bloodGroup;email
+Igor;Bielik;1984-02-11;A+;igor.bielik@example.com
+Silvia;Černá;1991-09-03;O-;
+Roman;Dlhý;1978-13-01;B+;
+Klára;Zelená;1989-05-20;C+;
+Adam;Mladý;2012-04-04;O+;
+
+Beáta;Veselá;1995-12-24;AB-;beata.vesela@example.com
+Igor;Bielik;1984-02-11;A+;
+Peter;Krátky;1990-01-01

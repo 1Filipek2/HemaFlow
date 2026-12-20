@@ -8,7 +8,8 @@ namespace HemaFlow.Api.Controllers;
 [ApiController]
 [Route("api/donors")]
 [Produces("application/json")]
-public sealed class DonorsController(DonorService donors, DonationService donations) : ControllerBase
+public sealed class DonorsController(DonorService donors, DonationService donations, DonorImportService imports)
+    : ControllerBase
 {
     [HttpGet]
     public Task<PagedResult<DonorResponse>> List([FromQuery] DonorFilter filter, CancellationToken ct) =>
@@ -23,6 +24,13 @@ public sealed class DonorsController(DonorService donors, DonationService donati
     {
         var donor = await donors.RegisterAsync(request, ct);
         return CreatedAtAction(nameof(Get), new { id = donor.Id }, donor);
+    }
+
+    [HttpPost("import")]
+    public async Task<ImportSummary> Import(IFormFile file, CancellationToken ct)
+    {
+        await using var stream = file.OpenReadStream();
+        return await imports.ImportAsync(stream, ct);
     }
 
     [HttpPut("{id:int}")]

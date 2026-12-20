@@ -1,0 +1,344 @@
+ ▐▛███▛█   Claude Code v2.1.353
+▝▜██████▀  Opus 5.5 · Claude Pro
+ ▝▝   ▝▝   D:\HemaFlow
+
+
+❯ Write unit tests for the CSV donor import of my project (branch               
+  feat/reports-import). First read                                              
+  src/HemaFlow.Application/Import/CsvReader.cs,                                 
+  src/HemaFlow.Application/Import/DonorCsvParser.cs, the records ImportError    
+  and ImportSummary in src/HemaFlow.Application/Dto/Responses.cs,               
+  src/HemaFlow.Domain/Donor.cs, src/HemaFlow.Domain/BloodUnit.cs and the        
+  existing tests in tests/HemaFlow.Tests so you use the real API and the same   
+  test style.                                                                   
+  Rules:                                                                        
+  Only change files in tests/HemaFlow.Tests. Do not change anything in src and  
+  do not change existing tests.                                                 
+  No git commands that change anything, I will commit myself.                   
+  English names, no comments in code, no new NuGet packages, no new project     
+  references, no InternalsVisibleTo, no reflection.                             
+  No database, no running API and no files on disk, only plain unit tests. Make 
+  the CSV input from a string with a MemoryStream in UTF-8.                     
+  No DateTime.Now or random values, use TestData.Today, TestData.Now and the    
+  helpers in TestData.cs. Create DonorCsvParser with a FakeTimeProvider set to  
+  TestData.Now and with TestData.Settings.                                      
+  CRLF line endings, namespace HemaFlow.Tests, lines up to 120 characters,      
+  continuation lines indented by 8 spaces.                                      
+  I want tests that would fail if a rule breaks, not tests that just pass:      
+  every rejected case needs an accepted case too                                
+  no loops or ifs in the test methods, expected values written by hand; one     
+  private helper that collects the rows of an IAsyncEnumerable into a list is   
+  fine                                                                          
+  if a test fails because you think my code is wrong, do not change the test or 
+  src, stop and tell me                                                         
+  Test cases, the header is line 1 so the first data row is line 2:             
+  DonorImportTests (new file)                                                   
+  T11 one file with a good row, an empty row, a row with blood group C+, a row  
+  with a 17 years old donor, a row with 3 columns and another good row last:    
+  Processed 6, Imported 2, Rejected 4, the errors have lines 3, 4, 5, 6 in this 
+  order and each has the right reason; the good row after the bad ones is       
+  imported; check the values of the first imported donor (names, date of birth, 
+  blood group, email, blood establishment id)                                   
+  T11b wrong header, changed column order and an empty file throw               
+  InvalidInputException; the right header in other letter case with spaces      
+  around it is accepted; a file with only the header gives 0, 0, 0              
+  T11c CsvReader.ReadAsync with its own map delegate (for example the sum of    
+  two numbers): the delegate gets the split columns and its result is in Value; 
+  a FormatException from the delegate is the Error of that row and the next     
+  row is still read                                                             
+  T11d cancellation: cancel the token after the first row of                    
+  CsvReader.ReadAsync, reading the next row throws OperationCanceledException   
+  and only one row was read; DonorCsvParser.ParseAsync with an already          
+  cancelled token throws OperationCanceledException, the same input without     
+  cancellation is parsed                                                        
+  T11e field limits: name with 100 characters accepted and with 101 rejected;   
+  date 1990-02-28 accepted, 1990-02-30 and 28.02.1990 rejected; email empty and 
+  jana@example.com accepted, nomail rejected; a row with the character \uFFFD   
+  rejected, a row with Slovak letters such as Žofia Čierna accepted             
+  T11f age limits on the day of the import, Today is 2026-12-01: born           
+  2008-12-01 (18 today) accepted, born 2008-12-02 (17) rejected, born           
+  1960-12-02 (65) accepted, born 1960-12-01 (66) rejected                       
+  T16 duplicates: a donor that is in existingDonors is rejected also in other   
+  letter case; the same donor twice in the file is imported once and the second 
+  row is the error; the same name with another date of birth is accepted        
+  BloodUnitDiscardTests (new file)                                              
+  T36 an available unit can be discarded, the status is Discarded and the       
+  reason is saved without spaces around it; discarding it again, discarding an  
+  allocated unit and discarding a quarantined unit throw RuleViolationException 
+  with the code P3InvalidStatusTransition and the status stays the same         
+  When you are done, run dotnet build and dotnet test and show me the number of 
+  passed tests. Then explain every test to me briefly in Slovak: what it        
+  checks and which rule would break if it failed.                               
+
+● Bash(cd /d/HemaFlow; cat src/HemaFlow.Application/Import/*.cs
+      src/HemaFlow.Application/Dto/Responses.cs src/HemaFlow.Domain/Donor.cs
+      src/HemaFlow.Domain/BloodUnit.cs…)
+  ⎿  Error: Exit code 1
+     using System.Runtime.CompilerServices;
+     using HemaFlow.Domain;
+
+     namespace HemaFlow.Application.Import;
+
+     public sealed record CsvRow<T>(int Line, T? Value, string? Error);
+
+     public static class CsvReader
+     {
+     … +222 lines (ctrl+o to expand)
+
+● Bash(cd /d/HemaFlow/tests/HemaFlow.Tests; for f in $(ls *.cs | grep -v
+      TestData.cs); do echo "=== $f"; head -c 7000 $f; done; file *.cs; grep -rn
+      "RuleViolationExcep…)
+  ⎿  === AllocationTests.cs
+     using HemaFlow.Domain;
+     … +748 lines (ctrl+o to expand)
+
+● Bash(cd /d/HemaFlow; cat src/HemaFlow.Domain/Donor.cs
+      src/HemaFlow.Domain/BloodUnit.cs; grep -n -A3 "ImportError\|ImportSummary"
+      src/HemaFlow.Application/Dto/Respons…)
+  ⎿  namespace HemaFlow.Domain;
+
+     public class Donor
+     … +249 lines (ctrl+o to expand)
+
+● Bash(cd /d/HemaFlow; grep -rnE "class (RuleViolationException|InvalidInputExce
+      ption|DonationSettings|BloodGroup)|struct BloodGroup|record
+      (DonationSettings|BloodGrou…)
+  ⎿  src/HemaFlow.Application/Dto/BloodGroupFormatAttribute.cs:7:public sea
+     led class BloodGroupFormatAttribute()
+     src/HemaFlow.Application/Services/AllocationService.cs:14:
+     … +171 lines (ctrl+o to expand)
+
+● Bash(cd /d/HemaFlow/tests/HemaFlow.Tests; cat RuleRegressionTests.cs | head -c
+      14000; file *.cs; for f in *.cs; do head -c3 $f | xxd -p; tail -c2 $f |
+      xxd -p; done;…)
+  ⎿  Error: Exit code 1
+     using HemaFlow.Domain;
+
+     namespace HemaFlow.Tests;
+
+     public class RuleRegressionTests
+     {
+         [Theory]
+         [InlineData("1990-05-20", "2026-12-01", Eligibility.Eligible, true)]
+         [InlineData("2008-06-01", "2026-01-15", Eligibility.AgeDeferral, 
+     false)]
+     … +234 lines (ctrl+o to expand)
+
+● Bash(cd /d/HemaFlow/tests/HemaFlow.Tests; sed -n 45,400p AllocationTests.cs;
+      head -c 6000 DonorEligibilityTests.cs; head -c 3000
+      BloodGroupFormatTests.cs)
+  ⎿          var dec07 = TestData.RedCellUnit("A+", TestData.Date("2026-12-
+     07"));
+             var request = TestData.RedCellRequest("A+", 2);
+     … +532 lines (ctrl+o to expand)
+
+● The API is clear now, so I'm writing the two test files.
+
+● Bash(cd /d/HemaFlow/tests/HemaFlow.Tests
+      cat > DonorImportTests.cs <<'EOF'…)
+  ⎿  DonorImportTests.cs:      Unicode text, UTF-8 text, with CRLF line ter
+     minators
+     BloodUnitDiscardTests.cs: ASCII text, with CRLF line terminators
+     … +28 lines (ctrl+o to expand)
+  ⎿  Created tests\HemaFlow.Tests\DonorImportTests.cs +331
+        1 +using System.Globalization;                                   
+        2 +using System.Text;                                            
+        3 +using HemaFlow.Application.Dto;                               
+        4 +using HemaFlow.Application.Import;                            
+        5 +using HemaFlow.Domain;                                        
+        6 +using Microsoft.Extensions.Time.Testing;                      
+        7 +                                                              
+        8 +namespace HemaFlow.Tests;                                     
+        9 +                                                              
+       10 +public class DonorImportTests                                 
+       11 +{                                                             
+       12 +    private const string Header = "firstName;lastName;dateOfBi
+          +rth;bloodGroup;email";                                        
+       13 +    private const string JanaRow = "Jana;Kovacova;1990-05-20;A
+          ++;jana@example.com";                                          
+       14 +    private const string PeterRow = "Peter;Novak;1985-03-15;O-
+          +;peter@example.com";                                          
+       15 +                                                              
+       16 +    [Fact]                                                    
+       17 +    public async Task T11_BadRowsAreReportedAndGoodRowsAreImpo
+          +rted()                                                        
+       18 +    {                                                         
+       19 +        var result = await Parse([                            
+       20 +            Header,                                           
+       21 +            "Jana;Kovacova;1990-05-20;AB-;jana@example.com",  
+       22 +            "",                                               
+       23 +            "Eva;Hraskova;1991-01-01;C+;eva@example.com",     
+       24 +            "Adam;Mlady;2009-06-01;A+;adam@example.com",      
+       25 +            "Igor;Kratky;1980-01-01",                         
+       26 +            PeterRow]);                                       
+       27 +                                                              
+       28 +        Assert.Equal(6, result.Summary.Processed);            
+       29 +        Assert.Equal(2, result.Summary.Imported);             
+       30 +        Assert.Equal(4, result.Summary.Rejected);             
+       31 +        Assert.Equal(new[]                                    
+       32 +        {                                                     
+       33 +            new ImportError(3, "The row is empty."),          
+       34 +            new ImportError(4, "Invalid blood group 'C+'."),  
+       35 +            new ImportError(5, "The donor is 17 years old, all
+          +owed is 18 to 65."),                                          
+       36 +            new ImportError(6, "Expected 5 columns, the row ha
+          +s 3."),                                                       
+       37 +        }, result.Summary.Errors);                            
+       38 +        Assert.Equal(2, result.Donors.Count);                 
+       39 +        Assert.Equal("Jana", result.Donors[0].FirstName);     
+       40 +        Assert.Equal("Kovacova", result.Donors[0].LastName);  
+     … +291 lines (ctrl+o to expand)
+  ⎿  Created tests\HemaFlow.Tests\BloodUnitDiscardTests.cs +58
+       1 +using HemaFlow.Domain;                                         
+       2 +                                                               
+       3 +namespace HemaFlow.Tests;                                      
+       4 +                                                               
+       5 +public class BloodUnitDiscardTests                             
+       6 +{                                                              
+       7 +    [Fact]                                                     
+       8 +    public void T36_AvailableUnitIsDiscardedWithTrimmedReason()
+       9 +    {                                                          
+      10 +        var unit = TestData.RedCellUnit("A+", TestData.Date("20
+         +26-12-10"));                                                   
+      11 +        Assert.Equal(BloodUnitStatus.Available, unit.Status);  
+      12 +                                                               
+      13 +        unit.Discard("  damaged bag  ");                       
+      14 +                                                               
+      15 +        Assert.Equal(BloodUnitStatus.Discarded, unit.Status);  
+      16 +        Assert.Equal("damaged bag", unit.DiscardReason);       
+      17 +    }                                                          
+      18 +                                                               
+      19 +    [Fact]                                                     
+      20 +    public void T36_DiscardedUnitCannotBeDiscardedAgain()      
+      21 +    {                                                          
+      22 +        var unit = TestData.RedCellUnit("A+", TestData.Date("20
+         +26-12-10"));                                                   
+      23 +        unit.Discard("damaged bag");                           
+      24 +                                                               
+      25 +        var ex = Assert.Throws<RuleViolationException>(() => un
+         +it.Discard("other reason"));                                   
+      26 +                                                               
+      27 +        Assert.Equal(RuleCodes.P3InvalidStatusTransition, ex.Co
+         +de);                                                           
+      28 +        Assert.Equal(BloodUnitStatus.Discarded, unit.Status);  
+      29 +        Assert.Equal("damaged bag", unit.DiscardReason);       
+      30 +    }                                                          
+      31 +                                                               
+      32 +    [Fact]                                                     
+      33 +    public void T36_AllocatedUnitCannotBeDiscarded()           
+      34 +    {                                                          
+      35 +        var unit = TestData.RedCellUnit("A+", TestData.Date("20
+         +26-12-10"));                                                   
+      36 +        var request = TestData.RedCellRequest("A+");           
+      37 +        unit.AllocateTo(request, TestData.RedCells, TestData.No
+         +w);                                                            
+      38 +                                                               
+      39 +        var ex = Assert.Throws<RuleViolationException>(() => un
+         +it.Discard("damaged bag"));                                    
+      40 +                                                               
+     … +18 lines (ctrl+o to expand)
+  ⎿  (timeout 6m 40s)
+
+● Both test files are written, but one test fails, and I think the cause is in 
+  CsvReader. As you asked, I left the test and src unchanged.
+
+  - Build: succeeded with 0 warnings and 0 errors.
+  - Tests: 216 passed, 1 failed, 217 in total. 37 of them are new, counting each
+    InlineData row.
+
+  The failing test
+
+  T11d_CancellationAfterFirstRowStopsReading (DonorImportTests.cs:116) expects
+  OperationCanceledException when the next row is read after cancelling, but the
+  next row is returned normally.
+
+  Cause: CsvReader.ReadAsync only passes the token to reader.ReadLineAsync(ct).
+  StreamReader checks it when it loads more data from the stream, not when the
+  next line is already in its buffer. After cancellation, the rows already in
+  the buffer are still processed, so the import stops late, not at the next row.
+
+  Suggested fix: one line in the loop in CsvReader.cs:
+  while (await reader.ReadLineAsync(ct) is { } line)
+  {
+      ct.ThrowIfCancellationRequested();
+      lineNumber++;
+
+  Vysvetlenie testov
+
+  T11: celý súbor
+  - BadRowsAreReportedAndGoodRowsAreImported: kontroluje počty 6/2/4, riadky a
+    dôvody chýb aj hodnoty prvého darcu. Porušené pravidlo: chybný riadok nesmie
+    zastaviť import a chyba musí mať správne číslo riadka.
+
+  T11b: hlavička
+  - WrongHeaderIsRejected: iná hlavička alebo iné poradie stĺpcov sa odmietne.
+    Inak by sa napríklad mohlo vymeniť meno a priezvisko.
+  - EmptyFileIsRejected: prázdny súbor nie je platný import.
+  - HeaderInAnyLetterCaseWithSpacesAroundIsAccepted: na veľkosti písmen a
+    medzerách okolo hlavičky nezáleží.
+  - FileWithOnlyHeaderImportsNothing: samotná hlavička dá 0, 0, 0 a nie je to
+    chyba.
+
+  T11c: CsvReader s vlastným delegátom
+  - MapDelegateGetsSplitColumns: delegát dostane stĺpce rozdelené podľa ;
+    vrátane prázdneho a jeho výsledok je vo Value.
+  - FormatExceptionOfMapDelegateIsErrorOfThatRowOnly: FormatException je chybou
+    iba daného riadka a ďalší sa prečíta.
+
+  T11d: zrušenie
+  - CancellationAfterFirstRowStopsReading (zlyháva): po zrušení sa už nesmie
+    spracovať ďalší riadok.
+  - WithoutCancellationAllRowsAreRead: bez zrušenia sa rovnaký vstup prečíta
+    celý.
+  - ParseWithCancelledTokenIsStopped: parser odovzdáva token ďalej, so zrušeným
+    tokenom sa import nevykoná.
+  - ParseWithoutCancellationIsFinished: rovnaký vstup bez zrušenia sa importuje.
+
+  T11e: limity polí
+  - NameWith100CharactersIsAccepted a NameWith101CharactersIsRejected: hranica
+    100 znakov, zvlášť pre meno a priezvisko.
+  - ExistingDateInIsoFormatIsAccepted a InvalidDateIsRejected: platí len
+    existujúci dátum vo formáte yyyy-MM-dd.
+  - EmptyOrValidEmailIsAccepted a InvalidEmailIsRejected: e-mail je nepovinný
+    (prázdny sa uloží ako null), ale ak je zadaný, musí byť platný.
+  - SlovakLettersAreAccepted a ReplacementCharacterIsRejected: diakritika sa
+    zachová, ale riadok so znakom \uFFFD (poškodené kódovanie) sa odmietne.
+
+  T11f: vek v deň importu
+  - DonorWithinAgeLimitsOnImportDayIsAccepted: presne 18 a ešte 65 rokov prejde.
+  - DonorOutsideAgeLimitsOnImportDayIsRejected: 17 a 66 rokov neprejde. Porušené
+    pravidlo: vek darcu 18 až 65 rokov.
+
+  T16: duplicity
+  - ExistingDonorIsRejectedInAnyLetterCase: existujúci darca sa neimportuje
+    znova ani s inou veľkosťou písmen.
+  - DonorTwiceInFileIsImportedOnce: platí prvý výskyt v súbore, druhý je chyba.
+  - SameNameWithOtherDateOfBirthIsAccepted: rovnaké meno s iným dátumom
+    narodenia je iný darca.
+
+  T36: vyradenie krvnej jednotky
+  - AvailableUnitIsDiscardedWithTrimmedReason: dostupnú jednotku možno vyradiť a
+    dôvod sa uloží bez okolitých medzier.
+  - DiscardedUnitCannotBeDiscardedAgain: druhé vyradenie sa odmietne a pôvodný
+    dôvod sa neprepíše.
+  - AllocatedUnitCannotBeDiscarded: jednotka pridelená k žiadanke sa nedá
+    vyradiť a ostane pridelená.
+  - QuarantinedUnitCannotBeDiscarded: jednotka v karanténe sa nedá ručne
+    vyradiť, najprv treba výsledok testu.
+
+  Do you want me to add that one line to
+  src/HemaFlow.Application/Import/CsvReader.cs and run the tests again?
+
+✻ Churned for 1m 58s · done 5:31 PM
+
+❯ no, ill do it myself                                                          
+
+● Sounds good. Put the check before lineNumber++ / yield return, inside the
+  loop, so that a row already in the buffer isn't mapped after cancellation.
+
+  Then run dotnet test. If the fix works, you should see 217 passed and 0
+  failed, with no changes needed in the tests. The two new files,
+  DonorImportTests.cs and BloodUnitDiscardTests.cs, are still untracked, so
+  remember to git add them when you commit.
+
+✻ Crunched for 1s · done 5:34 PM
