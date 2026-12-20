@@ -8,7 +8,8 @@ namespace HemaFlow.Api.Controllers;
 [ApiController]
 [Route("api/blood-requests")]
 [Produces("application/json")]
-public sealed class BloodRequestsController(BloodRequestService bloodRequests) : ControllerBase
+public sealed class BloodRequestsController(BloodRequestService bloodRequests, AllocationService allocation)
+    : ControllerBase
 {
     [HttpGet]
     public Task<PagedResult<BloodRequestResponse>> List([FromQuery] BloodRequestFilter filter, CancellationToken ct) =>
@@ -28,4 +29,8 @@ public sealed class BloodRequestsController(BloodRequestService bloodRequests) :
     [HttpPut("{id:int}")]
     public Task<BloodRequestResponse> Update(int id, UpdateBloodRequest request, CancellationToken ct) =>
         bloodRequests.UpdateAsync(id, request, ct);
+
+    [HttpPost("{id:int}/allocation")]
+    public Task<BloodRequestResponse> Allocate(int id, CancellationToken ct) =>
+        allocation.AllocateAsync(id, ct);
 }
