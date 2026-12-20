@@ -17,6 +17,7 @@ public static class DependencyInjection
         services.AddSingleton<IComponentCompatibility, RedCellCompatibility>();
         services.AddSingleton<IComponentCompatibility, PlasmaCompatibility>();
         services.AddScoped<AllocationService>();
+        services.AddScoped<ReportService>();
         return services;
     }
 }

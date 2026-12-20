@@ -36,6 +36,9 @@ public sealed record BloodRequestResponse(int Id, int HospitalId, string Hospita
             r.Units.OrderBy(u => u.Id).Select(u => u.Id).ToList());
 }
 
+public sealed record MonthlyUsage(int HospitalId, string HospitalName, int Year, int Month, int UnitCount,
+    int VolumeMl);
+
 public sealed record DonorResponse(int Id, string FirstName, string LastName, DateOnly DateOfBirth, string BloodGroup,
     string? Email, int BloodEstablishmentId, int DonationCount, DateOnly? LastDonationDate, Eligibility Eligibility,
     DateOnly? NextEligibleDate)
