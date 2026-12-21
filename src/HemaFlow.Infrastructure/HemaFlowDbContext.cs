@@ -41,6 +41,7 @@ public sealed class HemaFlowDbContext(DbContextOptions<HemaFlowDbContext> option
             e.Property(x => x.LastName).HasMaxLength(100);
             e.Property(x => x.Email).HasMaxLength(200);
             MapBloodGroup(e.ComplexProperty(x => x.BloodGroup));
+            e.Property(x => x.Version).IsRowVersion();
             e.HasOne(x => x.BloodEstablishment).WithMany().HasForeignKey(x => x.BloodEstablishmentId)
                 .OnDelete(DeleteBehavior.Restrict);
             e.HasMany(x => x.Donations).WithOne(d => d.Donor).HasForeignKey(d => d.DonorId)
@@ -53,6 +54,7 @@ public sealed class HemaFlowDbContext(DbContextOptions<HemaFlowDbContext> option
         {
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.TestNote).HasMaxLength(500);
+            e.Property(x => x.Version).IsRowVersion();
             e.HasOne(x => x.BloodEstablishment).WithMany().HasForeignKey(x => x.BloodEstablishmentId)
                 .OnDelete(DeleteBehavior.Restrict);
             e.HasMany(x => x.Units).WithOne(u => u.Donation).HasForeignKey(u => u.DonationId)

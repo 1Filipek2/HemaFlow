@@ -1,6 +1,6 @@
 namespace HemaFlow.Domain;
 
-public class Donation
+public class Donation : IVersioned
 {
     private readonly List<BloodUnit> _units = [];
 
@@ -30,6 +30,7 @@ public class Donation
     public DateTimeOffset? TestedAt { get; private set; }
     public string? TestNote { get; private set; }
     public IReadOnlyCollection<BloodUnit> Units => _units;
+    public uint Version { get; private set; }
 
     public void Update(DateOnly date, int volumeMl, IEnumerable<DateOnly> otherDonationDates, DonationSettings settings,
         ShelfLifeSettings shelfLife, DateOnly today)

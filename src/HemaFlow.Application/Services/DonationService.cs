@@ -37,9 +37,11 @@ public sealed class DonationService(IHemaFlowDbContext db, ICurrentUser currentU
         return await GetAsync(donation.Id, ct);
     }
 
-    public async Task<DonationResponse> UpdateAsync(int id, RecordDonationRequest r, CancellationToken ct)
+    public async Task<DonationResponse> UpdateAsync(int id, RecordDonationRequest r, uint expectedVersion,
+        CancellationToken ct)
     {
         var donation = await LoadOwnedAsync(id, ct);
+        donation.EnsureVersion(expectedVersion);
         var otherDates = await db.Donations
             .Where(d => d.DonorId == donation.DonorId && d.Id != id)
             .Select(d => d.Date)
@@ -71,6 +73,7 @@ public sealed class DonationService(IHemaFlowDbContext db, ICurrentUser currentU
         var today = time.Today();
         return q.AsNoTracking().Select(d => new DonationResponse(
             d.Id, d.DonorId, d.BloodEstablishmentId, d.Date, d.VolumeMl, d.Status, d.TestedAt, d.TestNote,
-            d.Units.AsQueryable().OrderBy(u => u.Id).Select(BloodUnitResponse.Projection(today)).ToList()));
+            d.Units.AsQueryable().OrderBy(u => u.Id).Select(BloodUnitResponse.Projection(today)).ToList(),
+            d.Version));
     }
 }

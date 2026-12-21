@@ -1,4 +1,5 @@
 using HemaFlow.Api.Auth;
+using HemaFlow.Api.Http;
 using HemaFlow.Application;
 using HemaFlow.Application.Dto;
 using HemaFlow.Application.Services;
@@ -31,8 +32,9 @@ public sealed class BloodRequestsController(BloodRequestService bloodRequests, A
 
     [HttpPut("{id:int}")]
     [Authorize(Roles = Roles.Hospital)]
-    public Task<BloodRequestResponse> Update(int id, UpdateBloodRequest request, CancellationToken ct) =>
-        bloodRequests.UpdateAsync(id, request, ct);
+    public Task<BloodRequestResponse> Update(int id, UpdateBloodRequest request,
+        [FromHeader(Name = ETags.IfMatchHeader)] string? ifMatch, CancellationToken ct) =>
+        bloodRequests.UpdateAsync(id, request, ETags.ParseIfMatch(ifMatch), ct);
 
     [HttpPost("{id:int}/allocation")]
     [Authorize(Roles = Roles.LabTechnician)]

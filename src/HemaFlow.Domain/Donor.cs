@@ -1,6 +1,6 @@
 namespace HemaFlow.Domain;
 
-public class Donor
+public class Donor : IVersioned
 {
     private readonly List<Donation> _donations = [];
 
@@ -15,6 +15,7 @@ public class Donor
     public int BloodEstablishmentId { get; private set; }
     public BloodEstablishment BloodEstablishment { get; private set; } = null!;
     public IReadOnlyCollection<Donation> Donations => _donations;
+    public uint Version { get; private set; }
 
     public static Donor Register(string firstName, string lastName, DateOnly dateOfBirth, BloodGroup bloodGroup,
         int bloodEstablishmentId, string? email, DateOnly today, DonationSettings settings)

@@ -19,12 +19,13 @@ public sealed record BloodUnitResponse(int Id, int DonationId, int BloodEstablis
 }
 
 public sealed record DonationResponse(int Id, int DonorId, int BloodEstablishmentId, DateOnly Date, int VolumeMl,
-    DonationStatus Status, DateTimeOffset? TestedAt, string? TestNote, IReadOnlyList<BloodUnitResponse> Units);
+    DonationStatus Status, DateTimeOffset? TestedAt, string? TestNote, IReadOnlyList<BloodUnitResponse> Units,
+    uint Version) : IVersionedResponse;
 
 public sealed record BloodRequestResponse(int Id, int HospitalId, string HospitalName, int BloodEstablishmentId,
     ComponentType ComponentType, string? PatientBloodGroup, int Quantity, Priority Priority, string? Note,
     BloodRequestStatus Status, HoldReason? HoldReason, DateTimeOffset CreatedAt, DateTimeOffset? IssuedAt,
-    IReadOnlyList<int> AllocatedUnitIds)
+    IReadOnlyList<int> AllocatedUnitIds, uint Version) : IVersionedResponse
 {
     public static readonly Expression<Func<BloodRequest, BloodRequestResponse>> Projection =
         r => new BloodRequestResponse(
@@ -33,7 +34,7 @@ public sealed record BloodRequestResponse(int Id, int HospitalId, string Hospita
                 ? BloodGroupNotation.Format(r.PatientAboGroup.Value, r.PatientIsRhDPositive!.Value)
                 : null,
             r.Quantity, r.Priority, r.Note, r.Status, r.HoldReason, r.CreatedAt, r.IssuedAt,
-            r.Units.OrderBy(u => u.Id).Select(u => u.Id).ToList());
+            r.Units.OrderBy(u => u.Id).Select(u => u.Id).ToList(), r.Version);
 }
 
 public sealed record MonthlyUsage(int HospitalId, string HospitalName, int Year, int Month, int UnitCount,
@@ -48,7 +49,7 @@ public sealed record ImportSummary(int Processed, int Imported, int Rejected, IR
 
 public sealed record DonorResponse(int Id, string FirstName, string LastName, DateOnly DateOfBirth, string BloodGroup,
     string? Email, int BloodEstablishmentId, int DonationCount, DateOnly? LastDonationDate, Eligibility Eligibility,
-    DateOnly? NextEligibleDate)
+    DateOnly? NextEligibleDate, uint Version) : IVersionedResponse
 {
     private static readonly Expression<Func<Donor, Eligibility, DateOnly?, DonorResponse>> Template =
         (d, eligibility, nextEligibleDate) =>
@@ -58,7 +59,7 @@ public sealed record DonorResponse(int Id, string FirstName, string LastName, Da
                 d.Email, d.BloodEstablishmentId,
                 d.Donations.Count,
                 d.Donations.Max(o => (DateOnly?)o.Date),
-                eligibility, nextEligibleDate);
+                eligibility, nextEligibleDate, d.Version);
 
     public static Expression<Func<Donor, DonorResponse>> Projection(DateOnly today, DonationSettings settings)
     {

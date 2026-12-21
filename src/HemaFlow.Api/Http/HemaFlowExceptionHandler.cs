@@ -38,6 +38,12 @@ public sealed class HemaFlowExceptionHandler(IProblemDetailsService problemDetai
             ForbiddenException =>
                 (StatusCodes.Status403Forbidden, ErrorCodes.Forbidden, "Operation not allowed for this user",
                     exception.Message),
+            StaleVersionException =>
+                (StatusCodes.Status409Conflict, ErrorCodes.StaleVersion, "The record was changed by someone else",
+                    exception.Message),
+            PreconditionRequiredException =>
+                (StatusCodes.Status428PreconditionRequired, ErrorCodes.PreconditionRequired,
+                    "Record version is required", exception.Message),
             NotFoundException =>
                 (StatusCodes.Status404NotFound, ErrorCodes.NotFound, "Record not found", exception.Message),
             _ when DatabaseErrors.IsUnavailable(exception) =>
@@ -63,6 +69,7 @@ public sealed class HemaFlowExceptionHandler(IProblemDetailsService problemDetai
             Type = ErrorCodes.TypeUri(code),
         };
         problem.Extensions["code"] = code;
+        if (exception is StaleVersionException stale) problem.Extensions["currentVersion"] = stale.CurrentVersion;
         return problem;
     }
 }
