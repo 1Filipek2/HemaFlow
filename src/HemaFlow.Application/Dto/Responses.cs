@@ -41,6 +41,9 @@ public sealed record MonthlyUsage(int HospitalId, string HospitalName, int Year,
 
 public sealed record ImportError(int Line, string Reason);
 
+public sealed record LoginResponse(string AccessToken, DateTimeOffset ExpiresAt, UserRole Role,
+    int? BloodEstablishmentId, int? HospitalId);
+
 public sealed record ImportSummary(int Processed, int Imported, int Rejected, IReadOnlyList<ImportError> Errors);
 
 public sealed record DonorResponse(int Id, string FirstName, string LastName, DateOnly DateOfBirth, string BloodGroup,

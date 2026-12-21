@@ -1,6 +1,7 @@
 using HemaFlow.Application.Import;
 using HemaFlow.Application.Services;
 using HemaFlow.Domain;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace HemaFlow.Application;
@@ -21,6 +22,8 @@ public static class DependencyInjection
         services.AddScoped<ReportService>();
         services.AddSingleton<DonorCsvParser>();
         services.AddScoped<DonorImportService>();
+        services.AddSingleton<IPasswordHasher<UserAccount>, PasswordHasher<UserAccount>>();
+        services.AddScoped<AuthService>();
         return services;
     }
 }

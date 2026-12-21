@@ -1,5 +1,7 @@
+using HemaFlow.Api.Auth;
 using HemaFlow.Application.Dto;
 using HemaFlow.Application.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HemaFlow.Api.Controllers;
@@ -7,6 +9,7 @@ namespace HemaFlow.Api.Controllers;
 [ApiController]
 [Route("api/donations")]
 [Produces("application/json")]
+[Authorize(Roles = Roles.LabTechnician)]
 public sealed class DonationsController(DonationService donations) : ControllerBase
 {
     [HttpGet("{id:int}")]

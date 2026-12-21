@@ -48,7 +48,7 @@ public sealed class BloodRequestService(IHemaFlowDbContext db, ICurrentUser curr
 
     public async Task<BloodRequestResponse> CreateAsync(CreateBloodRequest r, CancellationToken ct)
     {
-        var hospitalId = CurrentHospitalId();
+        var hospitalId = currentUser.RequireHospitalId();
         var bloodEstablishmentId = await db.Hospitals
             .Where(h => h.Id == hospitalId)
             .Select(h => h.BloodEstablishmentId)
@@ -63,7 +63,7 @@ public sealed class BloodRequestService(IHemaFlowDbContext db, ICurrentUser curr
 
     public async Task<BloodRequestResponse> UpdateAsync(int id, UpdateBloodRequest r, CancellationToken ct)
     {
-        var hospitalId = CurrentHospitalId();
+        var hospitalId = currentUser.RequireHospitalId();
         var request = await db.BloodRequests.Include(x => x.Units)
             .FirstOrDefaultAsync(x => x.Id == id && x.HospitalId == hospitalId, ct)
             ?? throw new NotFoundException(nameof(BloodRequest), id);
@@ -76,6 +76,7 @@ public sealed class BloodRequestService(IHemaFlowDbContext db, ICurrentUser curr
 
     public async Task<BloodRequestResponse> IssueAsync(int id, CancellationToken ct)
     {
+        currentUser.RequireBloodEstablishmentId();
         var request = await LoadForChangeAsync(id, ct);
         request.Issue(time.GetUtcNow());
         await db.SaveChangesAsync(ct);
@@ -96,16 +97,12 @@ public sealed class BloodRequestService(IHemaFlowDbContext db, ICurrentUser curr
 
     private IQueryable<BloodRequest> VisibleToCurrentUser()
     {
-        var q = db.BloodRequests.AsNoTracking();
         if (currentUser.BloodEstablishmentId is { } establishmentId)
-            return q.Where(r => r.BloodEstablishmentId == establishmentId);
+            return db.BloodRequests.AsNoTracking().Where(r => r.BloodEstablishmentId == establishmentId);
         if (currentUser.HospitalId is { } hospitalId)
-            return q.Where(r => r.HospitalId == hospitalId);
-        return q;
+            return db.BloodRequests.AsNoTracking().Where(r => r.HospitalId == hospitalId);
+        throw new ForbiddenException("The user has no blood establishment or hospital.");
     }
-
-    private int CurrentHospitalId() => currentUser.HospitalId
-        ?? throw new InvalidInputException("The operation requires a hospital user.");
 
     private static BloodGroup? ParsePatientGroup(string? text) =>
         BloodGroup.TryParse(text, out var bloodGroup) ? bloodGroup : null;

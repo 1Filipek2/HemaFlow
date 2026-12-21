@@ -9,6 +9,7 @@ public sealed class DonationService(IHemaFlowDbContext db, ICurrentUser currentU
 {
     public async Task<IReadOnlyList<DonationResponse>> ListForDonorAsync(int donorId, CancellationToken ct)
     {
+        currentUser.RequireBloodEstablishmentId();
         if (!await db.Donors.AnyAsync(d => d.Id == donorId, ct))
             throw new NotFoundException(nameof(Donor), donorId);
 
@@ -17,13 +18,16 @@ public sealed class DonationService(IHemaFlowDbContext db, ICurrentUser currentU
         return await ToResponses(donations).ToListAsync(ct);
     }
 
-    public async Task<DonationResponse> GetAsync(int id, CancellationToken ct) =>
-        await ToResponses(db.Donations.Where(d => d.Id == id)).FirstOrDefaultAsync(ct)
-        ?? throw new NotFoundException(nameof(Donation), id);
+    public async Task<DonationResponse> GetAsync(int id, CancellationToken ct)
+    {
+        currentUser.RequireBloodEstablishmentId();
+        return await ToResponses(db.Donations.Where(d => d.Id == id)).FirstOrDefaultAsync(ct)
+            ?? throw new NotFoundException(nameof(Donation), id);
+    }
 
     public async Task<DonationResponse> RecordAsync(int donorId, RecordDonationRequest r, CancellationToken ct)
     {
-        var bloodEstablishmentId = CurrentEstablishmentId();
+        var bloodEstablishmentId = currentUser.RequireBloodEstablishmentId();
         var donor = await db.Donors.Include(d => d.Donations).FirstOrDefaultAsync(d => d.Id == donorId, ct)
             ?? throw new NotFoundException(nameof(Donor), donorId);
 
@@ -56,14 +60,11 @@ public sealed class DonationService(IHemaFlowDbContext db, ICurrentUser currentU
 
     private async Task<Donation> LoadOwnedAsync(int id, CancellationToken ct)
     {
-        var bloodEstablishmentId = CurrentEstablishmentId();
+        var bloodEstablishmentId = currentUser.RequireBloodEstablishmentId();
         return await db.Donations.Include(d => d.Donor).Include(d => d.Units)
             .FirstOrDefaultAsync(d => d.Id == id && d.BloodEstablishmentId == bloodEstablishmentId, ct)
             ?? throw new NotFoundException(nameof(Donation), id);
     }
-
-    private int CurrentEstablishmentId() => currentUser.BloodEstablishmentId
-        ?? throw new InvalidInputException("The operation requires a lab technician with a blood establishment.");
 
     private IQueryable<DonationResponse> ToResponses(IQueryable<Donation> q)
     {

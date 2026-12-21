@@ -1,6 +1,8 @@
+using HemaFlow.Api.Auth;
 using HemaFlow.Application;
 using HemaFlow.Application.Dto;
 using HemaFlow.Application.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HemaFlow.Api.Controllers;
@@ -20,6 +22,7 @@ public sealed class BloodRequestsController(BloodRequestService bloodRequests, A
         bloodRequests.GetAsync(id, ct);
 
     [HttpPost]
+    [Authorize(Roles = Roles.Hospital)]
     public async Task<ActionResult<BloodRequestResponse>> Create(CreateBloodRequest request, CancellationToken ct)
     {
         var bloodRequest = await bloodRequests.CreateAsync(request, ct);
@@ -27,14 +30,17 @@ public sealed class BloodRequestsController(BloodRequestService bloodRequests, A
     }
 
     [HttpPut("{id:int}")]
+    [Authorize(Roles = Roles.Hospital)]
     public Task<BloodRequestResponse> Update(int id, UpdateBloodRequest request, CancellationToken ct) =>
         bloodRequests.UpdateAsync(id, request, ct);
 
     [HttpPost("{id:int}/allocation")]
+    [Authorize(Roles = Roles.LabTechnician)]
     public Task<BloodRequestResponse> Allocate(int id, CancellationToken ct) =>
         allocation.AllocateAsync(id, ct);
 
     [HttpPost("{id:int}/issue")]
+    [Authorize(Roles = Roles.LabTechnician)]
     public Task<BloodRequestResponse> Issue(int id, CancellationToken ct) =>
         bloodRequests.IssueAsync(id, ct);
 

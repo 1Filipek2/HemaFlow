@@ -4,6 +4,9 @@ public static class ErrorCodes
 {
     public const string ValidationFailed = "VALIDATION_FAILED";
     public const string InvalidInput = "INVALID_INPUT";
+    public const string Unauthorized = "UNAUTHORIZED";
+    public const string InvalidCredentials = "INVALID_CREDENTIALS";
+    public const string Forbidden = "FORBIDDEN";
     public const string NotFound = "NOT_FOUND";
     public const string MethodNotAllowed = "METHOD_NOT_ALLOWED";
     public const string UnsupportedMediaType = "UNSUPPORTED_MEDIA_TYPE";
@@ -23,6 +26,8 @@ public static class ErrorCodes
         var (code, title) = problem.Status switch
         {
             StatusCodes.Status400BadRequest => (ValidationFailed, "Invalid input"),
+            StatusCodes.Status401Unauthorized => (Unauthorized, "Login required"),
+            StatusCodes.Status403Forbidden => (Forbidden, "Operation not allowed for this user"),
             StatusCodes.Status404NotFound => (NotFound, "Record not found"),
             StatusCodes.Status405MethodNotAllowed => (MethodNotAllowed, "Method not allowed"),
             StatusCodes.Status415UnsupportedMediaType => (UnsupportedMediaType, "Unsupported request body format"),

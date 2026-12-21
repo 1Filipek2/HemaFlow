@@ -33,6 +33,11 @@ public sealed class HemaFlowExceptionHandler(IProblemDetailsService problemDetai
                 (StatusCodes.Status409Conflict, rule.Code, rule.Title, rule.Message),
             InvalidInputException =>
                 (StatusCodes.Status400BadRequest, ErrorCodes.InvalidInput, "Invalid input", exception.Message),
+            InvalidCredentialsException =>
+                (StatusCodes.Status401Unauthorized, ErrorCodes.InvalidCredentials, "Login failed", exception.Message),
+            ForbiddenException =>
+                (StatusCodes.Status403Forbidden, ErrorCodes.Forbidden, "Operation not allowed for this user",
+                    exception.Message),
             NotFoundException =>
                 (StatusCodes.Status404NotFound, ErrorCodes.NotFound, "Record not found", exception.Message),
             _ when DatabaseErrors.IsUnavailable(exception) =>

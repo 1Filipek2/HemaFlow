@@ -28,6 +28,10 @@ public sealed record RecordTestResultRequest(
 public sealed record DiscardBloodUnitRequest(
     [Required, StringLength(200, MinimumLength = 3)] string Reason);
 
+public sealed record LoginRequest(
+    [Required, EmailAddress, StringLength(200)] string Email,
+    [Required, StringLength(100)] string Password);
+
 public sealed record CreateBloodRequest(
     [Required] ComponentType? ComponentType,
     [BloodGroupFormat] string? PatientBloodGroup,

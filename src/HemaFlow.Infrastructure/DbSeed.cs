@@ -1,10 +1,13 @@
 using HemaFlow.Domain;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace HemaFlow.Infrastructure;
 
 public static class DbSeed
 {
+    public const string DemoPassword = "HemaFlow2026!";
+
     private static readonly string[] MaleFirstNames =
     [
         "Jan", "Peter", "Michal", "Martin", "Tomas", "Lukas", "Marek", "Juraj",
@@ -127,6 +130,29 @@ public static class DbSeed
 
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
+    }
+
+    public static async Task SeedUserAccountsAsync(HemaFlowDbContext db, IPasswordHasher<UserAccount> hasher,
+        CancellationToken ct = default)
+    {
+        if (await db.UserAccounts.AnyAsync(ct)) return;
+
+        var establishments = await db.BloodEstablishments.ToDictionaryAsync(e => e.Code, e => e.Id, ct);
+        var hospitals = await db.Hospitals.ToDictionaryAsync(h => h.Code, h => h.Id, ct);
+
+        UserAccount[] accounts =
+        [
+            UserAccount.CreateLabTechnician("laborant1.ba@hemaflow.local", establishments["BA"]),
+            UserAccount.CreateLabTechnician("laborant2.ba@hemaflow.local", establishments["BA"]),
+            UserAccount.CreateLabTechnician("laborant.ke@hemaflow.local", establishments["KE"]),
+            UserAccount.CreateHospitalUser("nemocnica.ba@hemaflow.local", hospitals["NBA"]),
+            UserAccount.CreateHospitalUser("nemocnica.mt@hemaflow.local", hospitals["NMT"]),
+            UserAccount.CreateHospitalUser("nemocnica.ke@hemaflow.local", hospitals["NKE"]),
+        ];
+        foreach (var account in accounts) account.SetPasswordHash(hasher.HashPassword(account, DemoPassword));
+
+        db.UserAccounts.AddRange(accounts);
+        await db.SaveChangesAsync(ct);
     }
 
     private static void IssueHistorical(HemaFlowDbContext db, BloodRequest request, IEnumerable<BloodUnit> units,

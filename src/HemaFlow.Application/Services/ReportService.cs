@@ -13,12 +13,12 @@ public sealed class ReportService(IHemaFlowDbContext db, ICurrentUser currentUse
         var toDate = to ?? today;
         if (toDate < fromDate) throw new InvalidInputException("The 'to' date must not be earlier than 'from'.");
 
+        var establishmentId = currentUser.RequireBloodEstablishmentId();
         var issued = db.BloodUnits.AsNoTracking()
             .Where(u => u.Status == BloodUnitStatus.Issued
+                        && u.BloodEstablishmentId == establishmentId
                         && u.BloodRequest!.IssueDate >= fromDate
                         && u.BloodRequest.IssueDate <= toDate);
-        if (currentUser.BloodEstablishmentId is { } establishmentId)
-            issued = issued.Where(u => u.BloodEstablishmentId == establishmentId);
 
         return await issued
             .GroupBy(u => new

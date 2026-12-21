@@ -13,6 +13,7 @@ public sealed class HemaFlowDbContext(DbContextOptions<HemaFlowDbContext> option
     public DbSet<Donation> Donations => Set<Donation>();
     public DbSet<BloodUnit> BloodUnits => Set<BloodUnit>();
     public DbSet<BloodRequest> BloodRequests => Set<BloodRequest>();
+    public DbSet<UserAccount> UserAccounts => Set<UserAccount>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -89,6 +90,17 @@ public sealed class HemaFlowDbContext(DbContextOptions<HemaFlowDbContext> option
                 .OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(x => new { x.HospitalId, x.Status });
             e.HasIndex(x => new { x.BloodEstablishmentId, x.Status, x.Priority, x.CreatedAt });
+        });
+
+        b.Entity<UserAccount>(e =>
+        {
+            e.Property(x => x.Email).HasMaxLength(200);
+            e.Property(x => x.PasswordHash).HasMaxLength(200);
+            e.Property(x => x.Role).HasConversion<string>().HasMaxLength(20);
+            e.HasIndex(x => x.Email).IsUnique();
+            e.HasOne<BloodEstablishment>().WithMany().HasForeignKey(x => x.BloodEstablishmentId)
+                .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Hospital>().WithMany().HasForeignKey(x => x.HospitalId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 
