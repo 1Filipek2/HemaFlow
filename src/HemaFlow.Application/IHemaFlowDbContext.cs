@@ -13,6 +13,7 @@ public interface IHemaFlowDbContext
     DbSet<Donation> Donations { get; }
     DbSet<BloodUnit> BloodUnits { get; }
     DbSet<BloodRequest> BloodRequests { get; }
+    DbSet<UserAccount> UserAccounts { get; }
 
     DatabaseFacade Database { get; }
     ChangeTracker ChangeTracker { get; }

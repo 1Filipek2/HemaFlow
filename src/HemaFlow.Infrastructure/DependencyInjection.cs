@@ -1,5 +1,6 @@
 using HemaFlow.Application;
 using HemaFlow.Domain;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.DependencyInjection;
@@ -27,6 +28,7 @@ public static class DependencyInjection
         await DbSeed.SeedAsync(db, sp.GetRequiredService<TimeProvider>(),
             sp.GetRequiredService<DonationSettings>(),
             sp.GetRequiredService<ShelfLifeSettings>(), ct);
+        await DbSeed.SeedUserAccountsAsync(db, sp.GetRequiredService<IPasswordHasher<UserAccount>>(), ct);
     }
 }
 

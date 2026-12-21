@@ -391,6 +391,57 @@ namespace HemaFlow.Infrastructure.Migrations
                     b.ToTable("hospitals", (string)null);
                 });
 
+            modelBuilder.Entity("HemaFlow.Domain.UserAccount", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("BloodEstablishmentId")
+                        .HasColumnType("integer")
+                        .HasColumnName("blood_establishment_id");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("email");
+
+                    b.Property<int?>("HospitalId")
+                        .HasColumnType("integer")
+                        .HasColumnName("hospital_id");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("password_hash");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("role");
+
+                    b.HasKey("Id")
+                        .HasName("pk_user_accounts");
+
+                    b.HasIndex("BloodEstablishmentId")
+                        .HasDatabaseName("ix_user_accounts_blood_establishment_id");
+
+                    b.HasIndex("Email")
+                        .IsUnique()
+                        .HasDatabaseName("ix_user_accounts_email");
+
+                    b.HasIndex("HospitalId")
+                        .HasDatabaseName("ix_user_accounts_hospital_id");
+
+                    b.ToTable("user_accounts", (string)null);
+                });
+
             modelBuilder.Entity("HemaFlow.Domain.BloodRequest", b =>
                 {
                     b.HasOne("HemaFlow.Domain.BloodEstablishment", "BloodEstablishment")
@@ -484,6 +535,21 @@ namespace HemaFlow.Infrastructure.Migrations
                         .HasConstraintName("fk_hospitals_blood_establishments_blood_establishment_id");
 
                     b.Navigation("BloodEstablishment");
+                });
+
+            modelBuilder.Entity("HemaFlow.Domain.UserAccount", b =>
+                {
+                    b.HasOne("HemaFlow.Domain.BloodEstablishment", null)
+                        .WithMany()
+                        .HasForeignKey("BloodEstablishmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_user_accounts_blood_establishments_blood_establishment_id");
+
+                    b.HasOne("HemaFlow.Domain.Hospital", null)
+                        .WithMany()
+                        .HasForeignKey("HospitalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_user_accounts_hospitals_hospital_id");
                 });
 
             modelBuilder.Entity("HemaFlow.Domain.BloodRequest", b =>

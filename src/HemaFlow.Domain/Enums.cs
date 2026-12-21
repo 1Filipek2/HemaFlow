@@ -11,3 +11,5 @@ public enum BloodRequestStatus { New, OnHold, Allocated, Issued, Cancelled }
 public enum Priority { Routine, Urgent, Emergency }
 
 public enum HoldReason { Shortage }
+
+public enum UserRole { LabTechnician, Hospital }

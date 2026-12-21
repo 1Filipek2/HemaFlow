@@ -9,8 +9,7 @@ public sealed class DonorImportService(IHemaFlowDbContext db, ICurrentUser curre
 {
     public async Task<ImportSummary> ImportAsync(Stream file, CancellationToken ct)
     {
-        var bloodEstablishmentId = currentUser.BloodEstablishmentId
-            ?? throw new InvalidInputException("The operation requires a lab technician with a blood establishment.");
+        var bloodEstablishmentId = currentUser.RequireBloodEstablishmentId();
 
         var existing = await db.Donors.AsNoTracking()
             .Select(d => new { d.FirstName, d.LastName, d.DateOfBirth })

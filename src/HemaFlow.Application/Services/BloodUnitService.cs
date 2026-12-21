@@ -61,9 +61,7 @@ public sealed class BloodUnitService(IHemaFlowDbContext db, ICurrentUser current
 
     private IQueryable<BloodUnit> VisibleToCurrentUser()
     {
-        var q = db.BloodUnits.AsNoTracking();
-        return currentUser.BloodEstablishmentId is { } establishmentId
-            ? q.Where(u => u.BloodEstablishmentId == establishmentId)
-            : q;
+        var establishmentId = currentUser.RequireBloodEstablishmentId();
+        return db.BloodUnits.AsNoTracking().Where(u => u.BloodEstablishmentId == establishmentId);
     }
 }

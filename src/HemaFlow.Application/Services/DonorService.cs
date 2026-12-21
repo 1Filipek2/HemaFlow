@@ -12,6 +12,7 @@ public sealed class DonorService(IHemaFlowDbContext db, ICurrentUser currentUser
 
     public Task<PagedResult<DonorResponse>> ListAsync(DonorFilter filter, CancellationToken ct)
     {
+        currentUser.RequireBloodEstablishmentId();
         IQueryable<Donor> q = db.Donors.AsNoTracking();
 
         if (filter.BloodEstablishmentId is { } establishmentId)
@@ -49,15 +50,18 @@ public sealed class DonorService(IHemaFlowDbContext db, ICurrentUser currentUser
             .ToPagedResultAsync(filter, ct);
     }
 
-    public async Task<DonorResponse> GetAsync(int id, CancellationToken ct) =>
-        await db.Donors.AsNoTracking().Where(d => d.Id == id)
+    public async Task<DonorResponse> GetAsync(int id, CancellationToken ct)
+    {
+        currentUser.RequireBloodEstablishmentId();
+        return await db.Donors.AsNoTracking().Where(d => d.Id == id)
             .Select(DonorResponse.Projection(time.Today(), settings))
             .FirstOrDefaultAsync(ct)
-        ?? throw new NotFoundException(nameof(Donor), id);
+            ?? throw new NotFoundException(nameof(Donor), id);
+    }
 
     public async Task<DonorResponse> RegisterAsync(RegisterDonorRequest r, CancellationToken ct)
     {
-        var bloodEstablishmentId = CurrentEstablishmentId();
+        var bloodEstablishmentId = currentUser.RequireBloodEstablishmentId();
         await EnsureNotDuplicateAsync(r.FirstName, r.LastName, r.DateOfBirth!.Value, ct);
         var donor = Donor.Register(r.FirstName, r.LastName, r.DateOfBirth.Value, BloodGroup.Parse(r.BloodGroup),
             bloodEstablishmentId, r.Email, time.Today(), settings);
@@ -88,12 +92,9 @@ public sealed class DonorService(IHemaFlowDbContext db, ICurrentUser currentUser
         await db.SaveChangesAsync(ct);
     }
 
-    private int CurrentEstablishmentId() => currentUser.BloodEstablishmentId
-        ?? throw new InvalidInputException("The operation requires a lab technician with a blood establishment.");
-
     private async Task<Donor> LoadOwnedAsync(int id, CancellationToken ct, bool includeDonations = false)
     {
-        var bloodEstablishmentId = CurrentEstablishmentId();
+        var bloodEstablishmentId = currentUser.RequireBloodEstablishmentId();
         IQueryable<Donor> q = includeDonations ? db.Donors.Include(d => d.Donations) : db.Donors;
         return await q.FirstOrDefaultAsync(d => d.Id == id && d.BloodEstablishmentId == bloodEstablishmentId, ct)
             ?? throw new NotFoundException(nameof(Donor), id);

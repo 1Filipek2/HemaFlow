@@ -1,8 +1,11 @@
 using System.Text.Json.Serialization;
+using HemaFlow.Api.Auth;
 using HemaFlow.Api.Http;
 using HemaFlow.Application;
 using HemaFlow.Domain;
 using HemaFlow.Infrastructure;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -12,20 +15,34 @@ var connectionString = builder.Configuration.GetConnectionString("HemaFlow")
 
 var donation = builder.Configuration.GetSection("HemaFlow:Donation").Get<DonationSettings>() ?? new DonationSettings();
 var shelfLife = builder.Configuration.GetSection("HemaFlow:ShelfLife").Get<ShelfLifeSettings>() ?? new ShelfLifeSettings();
+var jwt = builder.Configuration.GetSection("HemaFlow:Jwt").Get<JwtSettings>()
+          ?? throw new InvalidOperationException("HemaFlow:Jwt is missing.");
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(donation);
 builder.Services.AddSingleton(shelfLife);
+builder.Services.AddSingleton(jwt);
 builder.Services.AddApplication();
-builder.Services.AddScoped<ICurrentUser, FixedUser>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUser, ClaimsCurrentUser>();
+builder.Services.AddSingleton<JwtTokenIssuer>();
 builder.Services.AddInfrastructure(connectionString);
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(o =>
+    {
+        o.MapInboundClaims = false;
+        o.TokenValidationParameters = jwt.ValidationParameters();
+    });
+builder.Services.AddAuthorizationBuilder()
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
 builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = ErrorCodes.ApplyCode);
 builder.Services.AddExceptionHandler<HemaFlowExceptionHandler>();
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(o => o.AddDocumentTransformer<BearerSecurityTransformer>());
 
 var app = builder.Build();
 
@@ -34,12 +51,13 @@ app.UseStatusCodePages();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
-    app.MapScalarApiReference();
+    app.MapOpenApi().AllowAnonymous();
+    app.MapScalarApiReference().AllowAnonymous();
 }
 
 app.UseHttpsRedirection();
 
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();

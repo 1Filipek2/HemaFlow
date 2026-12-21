@@ -4,11 +4,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HemaFlow.Application.Services;
 
-public sealed class AllocationService(IHemaFlowDbContext db, BloodRequestService bloodRequests,
-    IEnumerable<IComponentCompatibility> compatibilities, TimeProvider time)
+public sealed class AllocationService(IHemaFlowDbContext db, ICurrentUser currentUser,
+    BloodRequestService bloodRequests, IEnumerable<IComponentCompatibility> compatibilities, TimeProvider time)
 {
     public async Task<BloodRequestResponse> AllocateAsync(int bloodRequestId, CancellationToken ct)
     {
+        currentUser.RequireBloodEstablishmentId();
         var request = await bloodRequests.LoadForChangeAsync(bloodRequestId, ct);
         if (request.Status is not (BloodRequestStatus.New or BloodRequestStatus.OnHold))
             throw new RuleViolationException(RuleCodes.P3InvalidStatusTransition, "Blood request cannot be allocated",
