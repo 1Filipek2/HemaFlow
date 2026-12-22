@@ -19,6 +19,7 @@ public static class DependencyInjection
         services.AddSingleton<IComponentCompatibility, RedCellCompatibility>();
         services.AddSingleton<IComponentCompatibility, PlasmaCompatibility>();
         services.AddScoped<AllocationService>();
+        services.AddScoped<ChangeHistoryService>();
         services.AddScoped<ReportService>();
         services.AddSingleton<DonorCsvParser>();
         services.AddScoped<DonorImportService>();

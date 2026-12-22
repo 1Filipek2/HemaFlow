@@ -37,6 +37,14 @@ public sealed record BloodRequestResponse(int Id, int HospitalId, string Hospita
             r.Units.OrderBy(u => u.Id).Select(u => u.Id).ToList(), r.Version);
 }
 
+public sealed record ChangeEntryResponse(int Id, ChangeAction Action, DateTimeOffset ChangedAt, int ChangedByUserId,
+    string ChangedByEmail, IReadOnlyList<FieldChange> Changes)
+{
+    public static readonly Expression<Func<ChangeEntry, ChangeEntryResponse>> Projection =
+        c => new ChangeEntryResponse(c.Id, c.Action, c.ChangedAt, c.ChangedByUserId, c.ChangedByUser.Email,
+            c.Changes.ToList());
+}
+
 public sealed record MonthlyUsage(int HospitalId, string HospitalName, int Year, int Month, int UnitCount,
     int VolumeMl);
 

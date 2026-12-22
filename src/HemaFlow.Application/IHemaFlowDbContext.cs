@@ -14,6 +14,7 @@ public interface IHemaFlowDbContext
     DbSet<BloodUnit> BloodUnits { get; }
     DbSet<BloodRequest> BloodRequests { get; }
     DbSet<UserAccount> UserAccounts { get; }
+    DbSet<ChangeEntry> ChangeEntries { get; }
 
     DatabaseFacade Database { get; }
     ChangeTracker ChangeTracker { get; }

@@ -303,3 +303,27 @@ Authorization: Bearer {{labLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "firstName": "Eva", "lastName": "Ukazkova", "dateOfBirth": "1998-04-02", "bloodGroup": "B+", "email": "eva.new@example.com" }
+
+### 6.1 History of the donor: who, when, old and new values, newest first - 200
+GET {{base}}/api/donors/{{donorId}}/history
+Authorization: Bearer {{labLogin.response.body.$.accessToken}}
+
+### 6.2 History of the donation - 200
+GET {{base}}/api/donations/{{donationId}}/history
+Authorization: Bearer {{labLogin.response.body.$.accessToken}}
+
+### 6.3 History of a blood unit - 200
+GET {{base}}/api/blood-units/{{unitId}}/history?page=1&pageSize=5
+Authorization: Bearer {{labLogin.response.body.$.accessToken}}
+
+### 6.4 Hospital user reads the history of its own request - 200
+GET {{base}}/api/blood-requests/{{requestId}}/history
+Authorization: Bearer {{hospitalLogin.response.body.$.accessToken}}
+
+### 6.5 Hospital user cannot read the history of a donor - 403 FORBIDDEN
+GET {{base}}/api/donors/{{donorId}}/history
+Authorization: Bearer {{hospitalLogin.response.body.$.accessToken}}
+
+### 6.6 Hospital user cannot see a request of another hospital - 404 NOT_FOUND
+GET {{base}}/api/blood-requests/5/history
+Authorization: Bearer {{hospitalLogin.response.body.$.accessToken}}

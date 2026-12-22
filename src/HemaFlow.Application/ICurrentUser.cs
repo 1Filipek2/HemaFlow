@@ -2,6 +2,7 @@ namespace HemaFlow.Application;
 
 public interface ICurrentUser
 {
+    int? UserId { get; }
     int? BloodEstablishmentId { get; }
     int? HospitalId { get; }
 }

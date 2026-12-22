@@ -11,7 +11,7 @@ namespace HemaFlow.Api.Controllers;
 [Route("api/blood-units")]
 [Produces("application/json")]
 [Authorize(Roles = Roles.LabTechnician)]
-public sealed class BloodUnitsController(BloodUnitService bloodUnits) : ControllerBase
+public sealed class BloodUnitsController(BloodUnitService bloodUnits, ChangeHistoryService history) : ControllerBase
 {
     [HttpGet]
     public Task<PagedResult<BloodUnitResponse>> List([FromQuery] BloodUnitFilter filter, CancellationToken ct) =>
@@ -20,6 +20,10 @@ public sealed class BloodUnitsController(BloodUnitService bloodUnits) : Controll
     [HttpGet("{id:int}")]
     public Task<BloodUnitResponse> Get(int id, CancellationToken ct) =>
         bloodUnits.GetAsync(id, ct);
+
+    [HttpGet("{id:int}/history")]
+    public Task<PagedResult<ChangeEntryResponse>> History(int id, [FromQuery] Paging paging, CancellationToken ct) =>
+        history.ForBloodUnitAsync(id, paging, ct);
 
     [HttpPost("{id:int}/discard")]
     public Task<BloodUnitResponse> Discard(int id, DiscardBloodUnitRequest request, CancellationToken ct) =>
