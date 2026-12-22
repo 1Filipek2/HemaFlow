@@ -1,6 +1,6 @@
 namespace HemaFlow.Domain;
 
-public class BloodRequest
+public class BloodRequest : IVersioned
 {
     private static readonly Dictionary<BloodRequestStatus, BloodRequestStatus[]> AllowedTransitions = new()
     {

@@ -1,4 +1,5 @@
 using HemaFlow.Api.Auth;
+using HemaFlow.Api.Http;
 using HemaFlow.Application;
 using HemaFlow.Application.Dto;
 using HemaFlow.Application.Services;
@@ -37,8 +38,9 @@ public sealed class DonorsController(DonorService donors, DonationService donati
     }
 
     [HttpPut("{id:int}")]
-    public Task<DonorResponse> Update(int id, UpdateDonorRequest request, CancellationToken ct) =>
-        donors.UpdateAsync(id, request, ct);
+    public Task<DonorResponse> Update(int id, UpdateDonorRequest request,
+        [FromHeader(Name = ETags.IfMatchHeader)] string? ifMatch, CancellationToken ct) =>
+        donors.UpdateAsync(id, request, ETags.ParseIfMatch(ifMatch), ct);
 
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)

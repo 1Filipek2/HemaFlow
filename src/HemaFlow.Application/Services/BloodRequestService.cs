@@ -61,12 +61,14 @@ public sealed class BloodRequestService(IHemaFlowDbContext db, ICurrentUser curr
         return await GetAsync(request.Id, ct);
     }
 
-    public async Task<BloodRequestResponse> UpdateAsync(int id, UpdateBloodRequest r, CancellationToken ct)
+    public async Task<BloodRequestResponse> UpdateAsync(int id, UpdateBloodRequest r, uint expectedVersion,
+        CancellationToken ct)
     {
         var hospitalId = currentUser.RequireHospitalId();
         var request = await db.BloodRequests.Include(x => x.Units)
             .FirstOrDefaultAsync(x => x.Id == id && x.HospitalId == hospitalId, ct)
             ?? throw new NotFoundException(nameof(BloodRequest), id);
+        request.EnsureVersion(expectedVersion);
 
         request.Update(r.ComponentType!.Value, ParsePatientGroup(r.PatientBloodGroup), r.Quantity, r.Priority!.Value,
             r.Note);

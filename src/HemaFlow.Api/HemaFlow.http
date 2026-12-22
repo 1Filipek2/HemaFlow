@@ -21,6 +21,13 @@ Content-Type: application/json
 
 { "email": "nemocnica.ba@hemaflow.local", "password": "HemaFlow2026!" }
 
+### 0.3 Login as a second lab technician of Bratislava - 200
+# @name lab2Login
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "laborant2.ba@hemaflow.local", "password": "HemaFlow2026!" }
+
 ### 1.1 Donors: search, filter, sort and paging - 200
 GET {{base}}/api/donors?bloodGroup=A%2B&eligible=true&sort=-dateOfBirth&page=1&pageSize=5
 Authorization: Bearer {{labLogin.response.body.$.accessToken}}
@@ -50,7 +57,8 @@ Content-Type: application/json
 GET {{base}}/api/blood-units?bloodGroup=B%2B&componentType=RedCells&status=Available&sort=expiryDate
 Authorization: Bearer {{labLogin.response.body.$.accessToken}}
 
-### 1.6 Create a blood request - 201
+### 1.6 Create a blood request, the ETag header is its version - 201
+# @name createdRequest
 POST {{base}}/api/blood-requests
 Authorization: Bearer {{hospitalLogin.response.body.$.accessToken}}
 Content-Type: application/json
@@ -60,6 +68,7 @@ Content-Type: application/json
 ### 1.7 Change the quantity of the new request - 200
 PUT {{base}}/api/blood-requests/{{requestId}}
 Authorization: Bearer {{hospitalLogin.response.body.$.accessToken}}
+If-Match: {{createdRequest.response.headers.ETag}}
 Content-Type: application/json
 
 { "componentType": "RedCells", "patientBloodGroup": "B+", "quantity": 2, "priority": "Urgent", "note": "Planned surgery" }
@@ -188,9 +197,15 @@ Content-Type: application/json
 DELETE {{base}}/api/donors/{{donorId}}
 Authorization: Bearer {{labLogin.response.body.$.accessToken}}
 
+### 3.10a Load the donor with its version - 200
+# @name donorDetail
+GET {{base}}/api/donors/{{donorId}}
+Authorization: Bearer {{labLogin.response.body.$.accessToken}}
+
 ### 3.10 Donor with a donation cannot change the blood group - 409 DONOR_LOCKED_AFTER_DONATION
 PUT {{base}}/api/donors/{{donorId}}
 Authorization: Bearer {{labLogin.response.body.$.accessToken}}
+If-Match: {{donorDetail.response.headers.ETag}}
 Content-Type: application/json
 
 { "firstName": "Eva", "lastName": "Ukazkova", "dateOfBirth": "1998-04-02", "bloodGroup": "A+", "email": null }
@@ -202,9 +217,15 @@ Content-Type: application/json
 
 { "componentType": "RedCells", "patientBloodGroup": null, "quantity": 1, "priority": "Routine", "note": null }
 
+### 3.12a Load the plasma request with its version - 200
+# @name plasmaDetail
+GET {{base}}/api/blood-requests/{{plasmaRequestId}}
+Authorization: Bearer {{hospitalLogin.response.body.$.accessToken}}
+
 ### 3.12 Allocated request cannot change its quantity - 409 P1_REQUEST_ALREADY_ALLOCATED
 PUT {{base}}/api/blood-requests/{{plasmaRequestId}}
 Authorization: Bearer {{hospitalLogin.response.body.$.accessToken}}
+If-Match: {{plasmaDetail.response.headers.ETag}}
 Content-Type: application/json
 
 { "componentType": "Plasma", "patientBloodGroup": "O-", "quantity": 5, "priority": "Routine", "note": null }
@@ -236,3 +257,49 @@ Authorization: Bearer {{labLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "componentType": "RedCells", "patientBloodGroup": "A+", "quantity": 1, "priority": "Routine" }
+
+### 5.1 Lab technician 1 loads the donor - 200, ETag is the version
+# @name donorByLab1
+GET {{base}}/api/donors/{{donorId}}
+Authorization: Bearer {{labLogin.response.body.$.accessToken}}
+
+### 5.2 Lab technician 2 loads the same donor - 200, same ETag
+# @name donorByLab2
+GET {{base}}/api/donors/{{donorId}}
+Authorization: Bearer {{lab2Login.response.body.$.accessToken}}
+
+### 5.3 Lab technician 1 saves a change with its ETag - 200, new ETag
+PUT {{base}}/api/donors/{{donorId}}
+Authorization: Bearer {{labLogin.response.body.$.accessToken}}
+If-Match: {{donorByLab1.response.headers.ETag}}
+Content-Type: application/json
+
+{ "firstName": "Eva", "lastName": "Ukazkova", "dateOfBirth": "1998-04-02", "bloodGroup": "B+", "email": "eva.new@example.com" }
+
+### 5.4 Lab technician 2 saves with the old ETag - 409 STALE_VERSION, currentVersion in the body
+PUT {{base}}/api/donors/{{donorId}}
+Authorization: Bearer {{lab2Login.response.body.$.accessToken}}
+If-Match: {{donorByLab2.response.headers.ETag}}
+Content-Type: application/json
+
+{ "firstName": "Eva", "lastName": "Ukazkova", "dateOfBirth": "1998-04-02", "bloodGroup": "B+", "email": "eva.other@example.com" }
+
+### 5.5 Lab technician 2 reloads the donor and sees the change of lab technician 1 - 200
+# @name donorReloaded
+GET {{base}}/api/donors/{{donorId}}
+Authorization: Bearer {{lab2Login.response.body.$.accessToken}}
+
+### 5.6 Lab technician 2 repeats the change with the new ETag - 200
+PUT {{base}}/api/donors/{{donorId}}
+Authorization: Bearer {{lab2Login.response.body.$.accessToken}}
+If-Match: {{donorReloaded.response.headers.ETag}}
+Content-Type: application/json
+
+{ "firstName": "Eva", "lastName": "Ukazkova", "dateOfBirth": "1998-04-02", "bloodGroup": "B+", "email": "eva.other@example.com" }
+
+### 5.7 Change without If-Match - 428 PRECONDITION_REQUIRED
+PUT {{base}}/api/donors/{{donorId}}
+Authorization: Bearer {{labLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "firstName": "Eva", "lastName": "Ukazkova", "dateOfBirth": "1998-04-02", "bloodGroup": "B+", "email": "eva.new@example.com" }

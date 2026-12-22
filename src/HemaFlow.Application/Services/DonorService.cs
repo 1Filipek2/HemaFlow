@@ -70,9 +70,11 @@ public sealed class DonorService(IHemaFlowDbContext db, ICurrentUser currentUser
         return await GetAsync(donor.Id, ct);
     }
 
-    public async Task<DonorResponse> UpdateAsync(int id, UpdateDonorRequest r, CancellationToken ct)
+    public async Task<DonorResponse> UpdateAsync(int id, UpdateDonorRequest r, uint expectedVersion,
+        CancellationToken ct)
     {
         var donor = await LoadOwnedAsync(id, ct, includeDonations: true);
+        donor.EnsureVersion(expectedVersion);
         await EnsureNotDuplicateAsync(r.FirstName, r.LastName, r.DateOfBirth!.Value, ct, id);
         donor.Update(r.FirstName, r.LastName, r.Email, r.DateOfBirth.Value, BloodGroup.Parse(r.BloodGroup),
             time.Today(), settings);
