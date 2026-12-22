@@ -37,3 +37,9 @@ public sealed class ThrowingDbContext : IHemaFlowDbContext
 
     private static InvalidOperationException Used() => new(Message);
 }
+
+public sealed class FakeVersioned : IVersioned
+{
+    public int Id { get; init; }
+    public uint Version { get; init; }
+}
