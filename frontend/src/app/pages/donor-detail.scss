@@ -1,0 +1,85 @@
+.donations > li {
+  display: grid;
+  gap: 8px;
+  padding: 16px var(--panel-pad);
+  border-top: 1px solid var(--line);
+
+  &.fresh {
+    animation: noticed 8s ease-out;
+  }
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.units {
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+
+  li {
+    display: grid;
+    grid-template-columns: 110px 120px 70px minmax(150px, 1fr) auto;
+    align-items: center;
+    gap: 4px 14px;
+    font-size: var(--text-sm);
+  }
+}
+
+.person {
+  padding: var(--panel-pad);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+
+  p {
+    margin-top: 6px;
+  }
+}
+
+@media (max-width: 1279px) {
+  .person {
+    order: -1;
+  }
+}
+
+@media (max-width: 719px) {
+  .donations > li,
+  .person {
+    padding: 16px;
+  }
+
+  .tools {
+    width: 100%;
+    margin-left: 0;
+
+    .btn {
+      flex: 1;
+    }
+  }
+
+  .units li {
+    grid-template-columns: 1fr auto;
+    padding-top: 10px;
+    border-top: 1px dashed var(--line);
+
+    app-expiry {
+      grid-column: 1;
+    }
+  }
+}

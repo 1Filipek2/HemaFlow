@@ -1,0 +1,140 @@
+<app-page-header [title]="t.donors.title" [live]="list">
+  <button class="btn" type="button" appWrite (click)="importFile()">
+    <app-icon name="file" />{{ t.donors.import }}
+  </button>
+  <button class="btn primary" type="button" appWrite (click)="create()">
+    <app-icon name="add" />{{ t.donors.new }}
+  </button>
+</app-page-header>
+
+@if (choosing()) {
+  <p class="notice"><app-icon name="info" />{{ t.donors.chooseForDonation }}</p>
+}
+
+<section class="panel">
+  <div class="filters">
+    <label class="field grow">
+      {{ t.nav.search }}
+      <span class="with-icon">
+        <app-icon name="search" />
+        <input
+          #searchField
+          type="search"
+          maxlength="100"
+          [placeholder]="t.donors.search"
+          (input)="search($event)"
+        />
+      </span>
+    </label>
+    <app-filter
+      [label]="t.common.bloodGroup"
+      [options]="groups"
+      [value]="query.get('bloodGroup')"
+      (valueChange)="query.set('bloodGroup', $event)"
+    />
+    <app-filter
+      [label]="t.donors.eligible"
+      [options]="eligible"
+      [value]="query.get('eligible')"
+      (valueChange)="query.set('eligible', $event)"
+    />
+    <app-filter
+      [label]="t.common.station"
+      [options]="stations()"
+      [value]="query.get('station')"
+      (valueChange)="query.set('station', $event)"
+    />
+    <app-sort-select [names]="t.donors.sort" [query]="query" [fallback]="fallback" />
+    @if (query.filtered() && list.value()?.items?.length !== 0) {
+      <button class="btn quiet" type="button" (click)="query.clear()">
+        <app-icon name="close" [size]="16" />{{ t.actions.clearFilters }}
+      </button>
+    }
+  </div>
+
+  @if (list.value(); as result) {
+    @if (result.items.length > 0) {
+      <table class="data cards donors" [class.dim]="list.switching()">
+        <thead>
+          <tr>
+            <th
+              scope="col"
+              appSort="lastName"
+              [names]="{ lastName: t.donors.name }"
+              [query]="query"
+              [fallback]="fallback"
+            ></th>
+            <th
+              scope="col"
+              appSort="bloodGroup"
+              [names]="t.donors.sort"
+              [query]="query"
+              [fallback]="fallback"
+            ></th>
+            <th
+              scope="col"
+              appSort="dateOfBirth"
+              [names]="t.donors.sort"
+              [query]="query"
+              [fallback]="fallback"
+            ></th>
+            <th
+              scope="col"
+              appSort="lastDonationDate"
+              [names]="t.donors.sort"
+              [query]="query"
+              [fallback]="fallback"
+            ></th>
+            <th scope="col">{{ t.donors.eligible }}</th>
+            <th scope="col">{{ t.common.station }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (donor of result.items; track donor.id) {
+            <tr class="opens" [class.changed]="list.changed().has(donor.id)">
+              <td>
+                <a class="main-link" [routerLink]="['/donors', donor.id]"
+                  >{{ donor.lastName }} {{ donor.firstName }}</a
+                >
+              </td>
+              <td><app-group [value]="donor.bloodGroup" /></td>
+              <td [attr.data-label]="t.donors.born">
+                {{ donor.dateOfBirth | day }}
+                <span class="muted small nowrap">({{ age(donor) | plural: t.plural.years }})</span>
+              </td>
+              <td [attr.data-label]="t.donors.lastDonation">
+                @if (donor.lastDonationDate; as date) {
+                  {{ date | day }}
+                } @else {
+                  <span class="muted">{{ t.donors.never }}</span>
+                }
+              </td>
+              <td class="wide"><app-eligibility [value]="donor.eligibility" /></td>
+              <td class="muted hide-phone span">
+                {{ directory.stationName(donor.bloodEstablishmentId) }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <app-pager [result]="result" (page)="query.goTo($event)" />
+    } @else if (query.filtered() || query.page() > 1) {
+      <app-state icon="search" [title]="t.list.noResults" [text]="t.list.noResultsText">
+        <button class="btn" type="button" (click)="query.clear()">
+          {{ t.actions.clearFilters }}
+        </button>
+      </app-state>
+    } @else {
+      <app-state icon="donors" [title]="t.donors.empty" [text]="t.donors.emptyText" />
+    }
+  } @else if (list.error(); as problem) {
+    <app-state [error]="problem">
+      <button class="btn" type="button" (click)="list.reload()">{{ t.actions.retry }}</button>
+      <button class="btn" type="button" (click)="query.clear()">
+        {{ t.actions.clearFilters }}
+      </button>
+    </app-state>
+  } @else {
+    <app-skeleton-rows />
+  }
+</section>

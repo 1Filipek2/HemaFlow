@@ -1,0 +1,272 @@
+<app-page-header back="requests" [title]="title()" [live]="request">
+  @if (request.value(); as item) {
+    <app-request-status beside [value]="item.status" />
+  }
+  @if (request.value(); as item) {
+    @if (item.status === 'Issued' && session.isLab()) {
+      <button class="btn" type="button" [disabled]="!allocatedUnits()" (click)="print(item.id)">
+        <app-icon name="print" />{{ t.request.print }}
+      </button>
+    }
+    @if (session.isLab() && isWaiting(item)) {
+      <button class="btn primary" type="button" appWrite [busy]="busy()" (click)="allocate()">
+        <app-icon name="unlock" />{{
+          item.status === 'OnHold' ? t.request.allocateAgain : t.request.allocate
+        }}
+      </button>
+    }
+    @if (session.isLab() && item.status === 'Allocated') {
+      <button class="btn primary" type="button" appWrite (click)="issue(item)">
+        <app-icon name="check" />{{ t.request.issue }}
+      </button>
+    }
+    @if (editable()) {
+      <button
+        class="btn"
+        type="button"
+        appWrite
+        [class.primary]="item.status !== 'Allocated'"
+        (click)="edit(item)"
+      >
+        <app-icon name="edit" />{{
+          item.status === 'Allocated' ? t.request.editNote : t.actions.edit
+        }}
+      </button>
+    }
+    @if (cancellable()) {
+      <button
+        class="btn icon"
+        type="button"
+        [attr.aria-label]="t.actions.more"
+        [matTooltip]="t.actions.more"
+        [matMenuTriggerFor]="more"
+      >
+        <app-icon name="more" />
+      </button>
+      <mat-menu #more="matMenu" xPosition="before">
+        <button mat-menu-item class="menu-danger" type="button" (click)="cancel(item)">
+          {{ t.request.cancel }}
+        </button>
+      </mat-menu>
+    }
+  }
+</app-page-header>
+
+@if (request.value(); as item) {
+  <div class="columns no-print">
+    <div class="stack">
+      <section class="panel need">
+        <div class="patient">
+          <app-drop [value]="item.patientBloodGroup" [large]="true" />
+          <div>
+            <p class="amount">
+              {{ item.quantity | plural: t.plural.units }}
+              <app-component [value]="item.componentType" />
+            </p>
+            <app-priority [value]="item.priority" />
+          </div>
+        </div>
+        <dl class="facts">
+          <div>
+            <dt>{{ t.common.hospital }}</dt>
+            <dd>{{ item.hospitalName }}</dd>
+          </div>
+          <div>
+            <dt>{{ t.requests.created }}</dt>
+            <dd>{{ item.createdAt | moment }}</dd>
+          </div>
+          <div class="wide">
+            <dt>{{ t.common.note }}</dt>
+            <dd [class.muted]="!item.note">{{ item.note || t.request.noNote }}</dd>
+          </div>
+        </dl>
+        @if (!item.patientBloodGroup) {
+          <p class="notice"><app-icon name="info" />{{ t.request.unknownPatient }}</p>
+        }
+      </section>
+
+      @if (session.isLab() && isWaiting(item)) {
+        <section class="panel">
+          <div class="panel-head">
+            <h2>{{ t.request.preview }}</h2>
+          </div>
+          <div class="panel-body preview">
+            @if (preview(); as stock) {
+              <p class="notice" [class.warn]="!stock.enough">
+                <app-icon [name]="stock.enough ? 'info' : 'alert'" />{{ stock.text }}
+              </p>
+              <ul>
+                @for (option of stock.groups; track option.group) {
+                  <li [class.none]="option.count === 0">
+                    <app-group [value]="option.group" />
+                    <strong>{{ option.count | plural: t.plural.units }}</strong>
+                  </li>
+                }
+              </ul>
+              <p class="muted small">{{ t.request.previewText }}</p>
+            } @else {
+              <span class="skeleton" style="height: 45px"></span>
+              <span class="skeleton" style="width: 60%"></span>
+            }
+          </div>
+        </section>
+      }
+
+      @if (item.allocatedUnitIds.length > 0) {
+        <section class="panel">
+          <div class="panel-head">
+            <h2>{{ t.request.units }}</h2>
+          </div>
+          @if (!session.isLab()) {
+            <p class="panel-body">
+              {{
+                (item.status === 'Issued' ? t.request.unitsHospitalIssued : t.request.unitsHospital)
+                  | fill: { count: item.allocatedUnitIds.length | plural: t.plural.units }
+              }}
+            </p>
+          } @else if (allocatedUnits(); as allocated) {
+            <table class="data cards five">
+              <thead>
+                <tr>
+                  <th scope="col">{{ t.common.number }}</th>
+                  <th scope="col">{{ t.common.bloodGroup }}</th>
+                  <th scope="col" class="num">{{ t.common.volume }}</th>
+                  <th scope="col">{{ t.units.expiry }}</th>
+                  <th scope="col">{{ t.common.status }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (unit of allocated; track unit.id) {
+                  <tr class="opens">
+                    <td>
+                      <a class="main-link" [routerLink]="['/units', unit.id]"
+                        ><span class="prefix">{{ t.units.one | fill: { id: '' } }}</span
+                        >{{ unit.id }}</a
+                      >
+                    </td>
+                    <td><app-group [value]="unit.bloodGroup" /></td>
+                    <td class="num" [attr.data-label]="t.common.volume">
+                      {{ unit.volumeMl | volume }}
+                    </td>
+                    <td [attr.data-label]="t.units.expiry"><app-expiry [unit]="unit" /></td>
+                    <td class="wide"><app-unit-status [value]="unit.status" /></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          } @else {
+            <app-skeleton-rows [rows]="item.quantity" />
+          }
+        </section>
+      }
+
+      <app-history [source]="history" />
+    </div>
+
+    <aside class="panel progress">
+      <div class="panel-head">
+        <h2>{{ t.request.progress }}</h2>
+      </div>
+      <ol>
+        @for (step of steps(); track step.status) {
+          <li [class]="step.state" [attr.aria-current]="step.state === 'now' ? 'step' : null">
+            <span class="dot">
+              @if (step.state === 'done' || (step.status === 'Issued' && step.state === 'now')) {
+                <app-icon name="check" [size]="12" />
+              }
+            </span>
+            <strong>{{ t.request.step[step.status] }}</strong>
+            @if (step.at; as time) {
+              <span class="muted small">{{ time | moment }}</span>
+            }
+            @if (step.status === 'OnHold' && item.holdReason) {
+              <span class="small">{{ t.holdReason[item.holdReason] }}</span>
+            }
+          </li>
+        }
+      </ol>
+      @if (nextStep(); as text) {
+        <p class="advice">
+          <strong>{{ t.request.nextTitle }}</strong>
+          {{ text }}
+        </p>
+      }
+    </aside>
+  </div>
+
+  @if (item.status === 'Issued' && session.isLab()) {
+    <article class="slip print-only">
+      <h1>{{ t.slip.title }}</h1>
+      <p>{{ t.slip.request | fill: { id: item.id } }}</p>
+      <dl class="facts">
+        <div>
+          <dt>{{ t.slip.from }}</dt>
+          <dd>{{ directory.stationName(item.bloodEstablishmentId) }}</dd>
+        </div>
+        <div>
+          <dt>{{ t.slip.to }}</dt>
+          <dd>{{ item.hospitalName }}</dd>
+        </div>
+        <div>
+          <dt>{{ t.common.component }}</dt>
+          <dd>{{ t.componentType[item.componentType] }}</dd>
+        </div>
+        <div>
+          <dt>{{ t.slip.patient }}</dt>
+          <dd>{{ item.patientBloodGroup ?? t.common.unknownGroup }}</dd>
+        </div>
+        <div>
+          <dt>{{ t.slip.issuedAt }}</dt>
+          <dd>{{ item.issuedAt! | moment }}</dd>
+        </div>
+        <div>
+          <dt>{{ t.requests.priority }}</dt>
+          <dd>{{ t.priority[item.priority] }}</dd>
+        </div>
+      </dl>
+      <table>
+        <thead>
+          <tr>
+            <th>{{ t.slip.unit }}</th>
+            <th>{{ t.slip.group }}</th>
+            <th>{{ t.common.volume }}</th>
+            <th>{{ t.units.expiry }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (unit of allocatedUnits(); track unit.id) {
+            <tr>
+              <td>{{ unit.id }}</td>
+              <td>
+                <strong>{{ unit.bloodGroup }}</strong>
+              </td>
+              <td>{{ unit.volumeMl | volume }}</td>
+              <td>{{ unit.expiryDate | day }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      @if (item.note) {
+        <p>{{ t.common.note }}: {{ item.note }}</p>
+      }
+      <div class="signatures">
+        <span>{{ t.slip.signIssued }}</span>
+        <span>{{ t.slip.signReceived }}</span>
+      </div>
+    </article>
+  }
+} @else if (request.error(); as problem) {
+  <section class="panel">
+    @if (problem.status === 404) {
+      <app-state icon="search" [title]="t.request.missing" [text]="t.request.missingText">
+        <a class="btn primary" routerLink="/requests">{{ t.request.toList }}</a>
+      </app-state>
+    } @else {
+      <app-state [error]="problem">
+        <button class="btn" type="button" (click)="request.reload()">{{ t.actions.retry }}</button>
+      </app-state>
+    }
+  </section>
+} @else {
+  <section class="panel"><app-skeleton-rows [rows]="6" /></section>
+}

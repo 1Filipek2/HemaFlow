@@ -1,0 +1,93 @@
+<a class="skip no-print" href="#main" (click)="skip($event, main)">{{ t.app.skip }}</a>
+
+<aside class="no-print">
+  <a class="brand" routerLink="/overview">
+    <img src="favicon.svg" alt="" width="30" height="30" />
+    <span>{{ t.app.name }}</span>
+  </a>
+  <nav [attr.aria-label]="t.app.mainNav">
+    @for (link of links(); track link.url) {
+      <a [routerLink]="link.url" routerLinkActive="current" ariaCurrentWhenActive="page">
+        <app-icon [name]="link.icon" [size]="20" />
+        <span>{{ link.text }}</span>
+      </a>
+    }
+  </nav>
+</aside>
+
+<header class="no-print">
+  <a class="brand phone" routerLink="/overview" [attr.aria-label]="t.app.name">
+    <img src="favicon.svg" alt="" width="30" height="30" />
+  </a>
+  <span class="place">{{ directory.workplace() }}</span>
+  <button class="search" type="button" (click)="search()">
+    <app-icon name="search" />
+    <span class="long">{{ session.isLab() ? t.nav.searchLong : t.nav.searchRequest }}</span>
+    <kbd>Ctrl K</kbd>
+  </button>
+  <button
+    class="btn icon quiet"
+    type="button"
+    [attr.aria-label]="themeText()"
+    [matTooltip]="themeText()"
+    (click)="theme.toggle()"
+  >
+    <app-icon [name]="theme.mode() === 'dark' ? 'sun' : 'moon'" [size]="20" />
+  </button>
+  <button
+    class="btn quiet account"
+    type="button"
+    [attr.aria-label]="t.nav.account + ' ' + session.email()"
+    [matMenuTriggerFor]="account"
+  >
+    <app-icon name="user" [size]="22" />
+    <span class="user">
+      <strong>{{ session.email().split('@')[0] }}</strong>
+      @if (session.role(); as role) {
+        <span>{{ t.roles[role] }}</span>
+      }
+    </span>
+  </button>
+  <mat-menu #account="matMenu" xPosition="before">
+    <div class="who">
+      <strong>{{ session.email() }}</strong>
+      @if (session.role(); as role) {
+        <span>{{ t.roles[role] }}, {{ directory.workplace() }}</span>
+      }
+    </div>
+    <button mat-menu-item type="button" (click)="session.signOut()">
+      <span class="item"><app-icon name="logout" />{{ t.nav.signOut }}</span>
+    </button>
+  </mat-menu>
+</header>
+
+<div class="content">
+  @if (!connection.online()) {
+    <div class="offline no-print" role="alert">
+      <app-icon name="offline" />
+      <p>
+        <strong>{{ t.app.offlineTitle }}</strong> {{ t.app.offlineText }}
+      </p>
+    </div>
+  }
+  <main id="main" #main tabindex="-1">
+    @if (allowed()) {
+      <router-outlet />
+    } @else {
+      <section class="panel">
+        <app-state icon="ban" [page]="true" [title]="t.forbidden.title" [text]="t.forbidden.text">
+          <a class="btn primary" routerLink="/overview">{{ t.notFound.home }}</a>
+        </app-state>
+      </section>
+    }
+  </main>
+</div>
+
+<nav class="bottom no-print" [attr.aria-label]="t.app.mainNav">
+  @for (link of links(); track link.url) {
+    <a [routerLink]="link.url" routerLinkActive="current" ariaCurrentWhenActive="page">
+      <app-icon [name]="link.icon" [size]="22" />
+      <span>{{ link.text }}</span>
+    </a>
+  }
+</nav>

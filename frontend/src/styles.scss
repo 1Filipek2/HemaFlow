@@ -1,0 +1,38 @@
+@use '@angular/material' as mat;
+@use 'styles/tokens';
+@use 'styles/base';
+@use 'styles/controls';
+@use 'styles/layout';
+@use 'styles/table';
+@use 'styles/dialog';
+@use 'styles/print';
+
+html {
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$red-palette,
+        theme-type: color-scheme,
+      ),
+      typography: 'IBM Plex Sans Variable',
+      density: -1,
+    )
+  );
+  --mat-sys-primary: var(--brand);
+  --mat-sys-on-primary: var(--on-brand);
+  --mat-sys-primary-container: var(--brand-soft);
+  --mat-sys-on-primary-container: var(--brand-text);
+  --mat-sys-secondary-container: var(--sunken);
+  --mat-sys-on-secondary-container: var(--ink);
+  --mat-sys-surface: var(--surface);
+  --mat-sys-surface-container: var(--raised);
+  --mat-sys-surface-container-high: var(--raised);
+  --mat-sys-surface-variant: var(--sunken);
+  --mat-sys-on-surface: var(--ink);
+  --mat-sys-on-surface-variant: var(--ink-2);
+  --mat-sys-outline: var(--line-strong);
+  --mat-sys-outline-variant: var(--line);
+  --mat-sys-error: var(--danger-text);
+  --mat-sys-corner-extra-large: 12px;
+  --mat-sys-corner-large: 12px;
+}
