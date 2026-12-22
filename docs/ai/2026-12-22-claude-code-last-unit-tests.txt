@@ -1,0 +1,384 @@
+ ▐▛███▛█   Claude Code v2.1.355
+▝▜██████▀  Opus 5.6 · Claude Pro
+ ▝▝   ▝▝   D:\HemaFlow
+
+  Dream even bigger with Opus 5.6 and Sonnet 5.6. /model to switch
+
+❯ Write unit tests for the lost blood unit case of my project (branch           
+  feat/last-unit-race). First read                                              
+  src/HemaFlow.Application/Exceptions.cs,                                       
+  src/HemaFlow.Application/Services/AllocationService.cs,                       
+  src/HemaFlow.Domain/BloodUnit.cs, src/HemaFlow.Domain/BloodRequest.cs,        
+  src/HemaFlow.Domain/FefoSelection.cs and the                                  
+  existing tests in tests/HemaFlow.Tests (especially TestData.cs,               
+  AllocationTests.cs and RuleRegressionTests.cs) so you                         
+  use the real API and the same test style.                                     
+                                                                                
+  Background: two requests can select the same last unit at the same time. The  
+  xmin version of BloodUnit lets only one                                       
+  of them save it, the other one gets BloodUnitTakenException (409              
+  BLOOD_UNIT_TAKEN) and can repeat the allocation.                              
+  The race itself needs a real database, so it is not tested here, a separate   
+  demo script will show it. These tests cover                                   
+  the exception and the domain rules that apply when the losing request repeats 
+  the allocation. Do not claim in test                                          
+  names that they test the race.                                                
+                                                                                
+  Rules:                                                                        
+  Only change files in tests/HemaFlow.Tests. Do not change anything in src and  
+  do not change existing tests.                                                 
+  No git commands that change anything, I will commit myself.                   
+  English names, no comments in code, no new NuGet packages, no new project     
+  references, no InternalsVisibleTo,                                            
+  no reflection, no new test doubles.                                           
+  No database, no running API and no files on disk, only plain unit tests.      
+  No DateTime.Now or random values, use TestData.Today, TestData.Now and the    
+  helpers in TestData.cs.                                                       
+  CRLF line endings, namespace HemaFlow.Tests, lines up to 120 characters,      
+  continuation lines indented by 8 spaces.                                      
+  I want tests that would fail if a rule breaks, not tests that just pass:      
+  - every rejected case needs an accepted case too                              
+  - no loops or ifs in the test methods, expected values written by hand        
+  - if a test fails because you think my code is wrong, do not change the test  
+  or src, stop and tell me                                                      
+  - if an existing test already checks exactly the same thing, do not repeat    
+  it, tell me which one it is                                                   
+                                                                                
+  Test cases, numbering continues after T52, all in a new file                  
+  LastUnitTests.cs. Units are red cells A+ from                                 
+  TestData.RedCellUnit, requests are from TestData.RedCellRequest("A+"):        
+  T53 BloodUnitTakenException for request 7 with an InvalidOperationException   
+  as the inner exception: exact message                                         
+      "A blood unit for blood request 7 was taken by someone else. Repeat the   
+  allocation." and InnerException is the                                        
+      same instance                                                             
+  T54 a unit already allocated to the first request cannot be allocated to a    
+  second one: RuleViolationException with                                       
+      code P3_INVALID_STATUS_TRANSITION, the unit stays Allocated and still     
+  belongs to the first request, the second                                      
+      request has no units and stays New                                        
+  T54 accepted case: with two available units each request gets its own unit    
+  and both requests are Allocated after                                         
+      CompleteAllocation                                                        
+  T55 repeated selection: units expire 2026-12-05 and 2026-12-10, the first one 
+  is allocated to the first request,                                            
+      FefoSelection.Select for the second request returns only the unit from    
+  2026-12-10                                                                    
+  T55 the same two units with nothing allocated: the second request gets the    
+  unit from 2026-12-05                                                          
+  T56 the only unit is allocated to the first request: FefoSelection.Select for 
+  the second request returns nothing,                                           
+      and PutOnHold(HoldReason.Shortage) moves it to OnHold with HoldReason     
+  Shortage                                                                      
+  T56 when the first request is cancelled, the unit is Available again, and the 
+  second request that is OnHold selects                                         
+      it, allocates it and completes: status Allocated, HoldReason null, the    
+  unit belongs to the second request                                            
+                                                                                
+  At the end run dotnet test and show me the result and the list of new tests.  
+
+● Bash(cd /d/HemaFlow; cat src/HemaFlow.Application/Exceptions.cs
+      src/HemaFlow.Application/Services/AllocationService.cs
+      src/HemaFlow.Domain/BloodUnit.cs src/HemaFlow.…)
+  ⎿  Error: Exit code 1
+     namespace HemaFlow.Application;
+
+     public sealed class NotFoundException(string entity, int id) : 
+     Exception($"{entity} with id {id} does not exist.");
+
+     public sealed class ForbiddenException(string message) : 
+     Exception(message);
+
+     public sealed class StaleVersionException(string entity, int id, uint 
+     currentVersion)
+         : Exception($"{entity} with id {id} was changed by someone else. Load 
+     it again and repeat the change.")
+     {
+     … +227 lines (ctrl+o to expand)
+
+● Bash(cd /d/HemaFlow/tests/HemaFlow.Tests; cat TestData.cs AllocationTests.cs
+      RuleRegressionTests.cs *.csproj; grep -rnE
+      "T(49|5[0-9])|BloodUnitTaken|PutOnHold|Cancel…)
+  ⎿  using System.Globalization;
+     using HemaFlow.Domain;
+     … +705 lines (ctrl+o to expand)
+
+● Bash(cd /d/HemaFlow; sed -n 30,200p src/HemaFlow.Domain/BloodUnit.cs; echo;
+      echo =======; sed -n 1,75p src/HemaFlow.Domain/BloodRequest.cs; echo
+      ======; sed -n 40,20…)
+  ⎿      public BloodRequest? BloodRequest { get; private set; }
+         public uint Version { get; private set; }
+     … +209 lines (ctrl+o to expand)
+
+● Bash(cd /d/HemaFlow/tests/HemaFlow.Tests; cat AllocationTests.cs; cat
+      *.csproj)
+  ⎿  using HemaFlow.Domain;
+
+     namespace HemaFlow.Tests;
+     … +727 lines (ctrl+o to expand)
+
+● Bash(cd /d/HemaFlow/tests/HemaFlow.Tests; cat RuleRegressionTests.cs)
+  ⎿  using HemaFlow.Domain;
+
+     namespace HemaFlow.Tests;
+     … +245 lines (ctrl+o to expand)
+
+● Bash(cd /d/HemaFlow/tests/HemaFlow.Tests; cat VersioningTests.cs; grep -nE
+      "T(4[5-9]|5[0-9])_|BloodUnitTaken|PutOnHold|Cancel\(|FefoSelection" *.cs;
+      file *.cs; for f…)
+  ⎿  using HemaFlow.Application;
+     using HemaFlow.Application.Dto;
+     using HemaFlow.Domain;
+     … +180 lines (ctrl+o to expand)
+
+● The AllocationTests.cs output was cut off, so I'll read the rest of it to
+  check for duplicates.
+
+  Read 1 file (ctrl+o to expand)
+
+● Bash(cd /d/HemaFlow/tests/HemaFlow.Tests; cat *.csproj
+      BloodUnitDiscardTests.cs)
+  ⎿  <Project Sdk="Microsoft.NET.Sdk">
+
+       <PropertyGroup>
+     … +81 lines (ctrl+o to expand)
+
+● I've read everything, and none of the requested cases is an exact duplicate,
+  so I'm writing the file.
+
+● Bash(cd /d/HemaFlow/tests/HemaFlow.Tests; cat > LastUnitTests.cs <<'EOF'
+      using HemaFlow.Application;…)
+  ⎿  33:        var three = FefoSelection.Select(candidates, TestData.RedCe
+     llRequest("A+", 3), TestData.RedCells,
+     34-            TestData.Now);
+     … +14 lines (ctrl+o to expand)
+  ⎿  Created tests\HemaFlow.Tests\LastUnitTests.cs +134
+        1 +using HemaFlow.Application;                                   
+        2 +using HemaFlow.Domain;                                        
+        3 +                                                              
+        4 +namespace HemaFlow.Tests;                                     
+        5 +                                                              
+        6 +public class LastUnitTests                                    
+        7 +{                                                             
+        8 +    [Fact]                                                    
+        9 +    public void T53_BloodUnitTakenExceptionHasMessageWithReque
+          +stIdAndKeepsInnerException()                                  
+       10 +    {                                                         
+       11 +        var inner = new InvalidOperationException("inner");   
+       12 +                                                              
+       13 +        var ex = new BloodUnitTakenException(7, inner);       
+       14 +                                                              
+       15 +        Assert.Equal("A blood unit for blood request 7 was tak
+          +en by someone else. Repeat the allocation.",                  
+       16 +            ex.Message);                                      
+       17 +        Assert.Same(inner, ex.InnerException);                
+       18 +    }                                                         
+       19 +                                                              
+       20 +    [Fact]                                                    
+       21 +    public void T54_UnitAllocatedToFirstRequestCannotBeAllocat
+          +edToSecondRequest()                                           
+       22 +    {                                                         
+       23 +        var unit = TestData.RedCellUnit("A+", TestData.Date("2
+          +026-12-10"));                                                 
+       24 +        var firstRequest = AllocatedRequest(unit);            
+       25 +        var secondRequest = TestData.RedCellRequest("A+");    
+       26 +                                                              
+       27 +        var ex = Assert.Throws<RuleViolationException>(() =>  
+       28 +            unit.AllocateTo(secondRequest, TestData.RedCells, 
+          +TestData.Now));                                               
+       29 +                                                              
+       30 +        Assert.Equal(RuleCodes.P3InvalidStatusTransition, ex.C
+          +ode);                                                         
+       31 +        Assert.Equal(BloodUnitStatus.Allocated, unit.Status); 
+       32 +        Assert.Same(firstRequest, unit.BloodRequest);         
+       33 +        Assert.Same(unit, Assert.Single(firstRequest.Units)); 
+       34 +        Assert.Empty(secondRequest.Units);                    
+       35 +        Assert.Equal(BloodRequestStatus.New, secondRequest.Sta
+          +tus);                                                         
+       36 +    }                                                         
+       37 +                                                              
+       38 +    [Fact]                                                    
+       39 +    public void T54_TwoAvailableUnitsAreAllocatedToTwoRequests
+          +()                                                            
+       40 +    {                                                         
+     … +94 lines (ctrl+o to expand)
+
+● The explicit rule was 8-space continuation lines, while the existing tests use
+  4. I'll follow the rule, run the suite, then check in a scratch copy that the
+  tests fail when a rule is broken.
+
+● Bash(cd /d/HemaFlow/tests/HemaFlow.Tests
+      sed -i -E 's/^
+      (ex\.Message\);|unit\.AllocateTo\(secondRequest)/                \1/'
+      LastUnitTests.cs…)
+  ⎿  15-        Assert.Equal("A blood unit for blood request 7 was taken by
+      someone else. Repeat the allocation.",
+     16:                ex.Message);
+     … +50 lines (ctrl+o to expand)
+  ⎿  Shell cwd was reset to D:\HemaFlow
+  ⎿  Updated tests\HemaFlow.Tests\LastUnitTests.cs +134 -134
+        1 -using HemaFlow.Application;                                   
+        2 -using HemaFlow.Domain;                                        
+        3 -                                                              
+        4 -namespace HemaFlow.Tests;                                     
+        5 -                                                              
+        6 -public class LastUnitTests                                    
+        7 -{                                                             
+        8 -    [Fact]                                                    
+        9 -    public void T53_BloodUnitTakenExceptionHasMessageWithReque
+          -stIdAndKeepsInnerException()                                  
+       10 -    {                                                         
+       11 -        var inner = new InvalidOperationException("inner");   
+       12 -                                                              
+       13 -        var ex = new BloodUnitTakenException(7, inner);       
+       14 -                                                              
+       15 -        Assert.Equal("A blood unit for blood request 7 was tak
+          -en by someone else. Repeat the allocation.",                  
+       16 -            ex.Message);                                      
+       17 -        Assert.Same(inner, ex.InnerException);                
+       18 -    }                                                         
+       19 -                                                              
+       20 -    [Fact]                                                    
+       21 -    public void T54_UnitAllocatedToFirstRequestCannotBeAllocat
+          -edToSecondRequest()                                           
+       22 -    {                                                         
+       23 -        var unit = TestData.RedCellUnit("A+", TestData.Date("2
+          -026-12-10"));                                                 
+       24 -        var firstRequest = AllocatedRequest(unit);            
+       25 -        var secondRequest = TestData.RedCellRequest("A+");    
+       26 -                                                              
+       27 -        var ex = Assert.Throws<RuleViolationException>(() =>  
+       28 -            unit.AllocateTo(secondRequest, TestData.RedCells, 
+          -TestData.Now));                                               
+       29 -                                                              
+       30 -        Assert.Equal(RuleCodes.P3InvalidStatusTransition, ex.C
+          -ode);                                                         
+       31 -        Assert.Equal(BloodUnitStatus.Allocated, unit.Status); 
+       32 -        Assert.Same(firstRequest, unit.BloodRequest);         
+       33 -        Assert.Same(unit, Assert.Single(firstRequest.Units)); 
+       34 -        Assert.Empty(secondRequest.Units);                    
+       35 -        Assert.Equal(BloodRequestStatus.New, secondRequest.Sta
+          -tus);                                                         
+       36 -    }                                                         
+       37 -                                                              
+       38 -    [Fact]                                                    
+       39 -    public void T54_TwoAvailableUnitsAreAllocatedToTwoRequests
+          -()                                                            
+       40 -    {                                                         
+     … +228 lines (ctrl+o to expand)
+  ⎿  (timeout 10m)
+
+● The indentation sed stripped the CRLF endings, so I'm restoring them and
+  re-running.
+
+● Bash(cd /d/HemaFlow
+      perl -i -pe 'BEGIN{binmode STDIN;} s/\r?\n/\r\n/'
+      tests/HemaFlow.Tests/LastUnitTests.cs…)
+  ⎿  tests/HemaFlow.Tests/LastUnitTests.cs: ASCII text, with CRLF line term
+     inators
+     lines 134, CR bytes 134
+     … +8 lines (ctrl+o to expand)
+  ⎿  Updated tests\HemaFlow.Tests\LastUnitTests.cs +134 -134
+        1 -using HemaFlow.Application;                                   
+        2 -using HemaFlow.Domain;                                        
+        3 -                                                              
+        4 -namespace HemaFlow.Tests;                                     
+        5 -                                                              
+        6 -public class LastUnitTests                                    
+        7 -{                                                             
+        8 -    [Fact]                                                    
+        9 -    public void T53_BloodUnitTakenExceptionHasMessageWithReque
+          -stIdAndKeepsInnerException()                                  
+       10 -    {                                                         
+       11 -        var inner = new InvalidOperationException("inner");   
+       12 -                                                              
+       13 -        var ex = new BloodUnitTakenException(7, inner);       
+       14 -                                                              
+       15 -        Assert.Equal("A blood unit for blood request 7 was tak
+          -en by someone else. Repeat the allocation.",                  
+       16 -                ex.Message);                                  
+       17 -        Assert.Same(inner, ex.InnerException);                
+       18 -    }                                                         
+       19 -                                                              
+       20 -    [Fact]                                                    
+       21 -    public void T54_UnitAllocatedToFirstRequestCannotBeAllocat
+          -edToSecondRequest()                                           
+       22 -    {                                                         
+       23 -        var unit = TestData.RedCellUnit("A+", TestData.Date("2
+          -026-12-10"));                                                 
+       24 -        var firstRequest = AllocatedRequest(unit);            
+       25 -        var secondRequest = TestData.RedCellRequest("A+");    
+       26 -                                                              
+       27 -        var ex = Assert.Throws<RuleViolationException>(() =>  
+       28 -                unit.AllocateTo(secondRequest, TestData.RedCel
+          -ls, TestData.Now));                                           
+       29 -                                                              
+       30 -        Assert.Equal(RuleCodes.P3InvalidStatusTransition, ex.C
+          -ode);                                                         
+       31 -        Assert.Equal(BloodUnitStatus.Allocated, unit.Status); 
+       32 -        Assert.Same(firstRequest, unit.BloodRequest);         
+       33 -        Assert.Same(unit, Assert.Single(firstRequest.Units)); 
+       34 -        Assert.Empty(secondRequest.Units);                    
+       35 -        Assert.Equal(BloodRequestStatus.New, secondRequest.Sta
+          -tus);                                                         
+       36 -    }                                                         
+       37 -                                                              
+       38 -    [Fact]                                                    
+       39 -    public void T54_TwoAvailableUnitsAreAllocatedToTwoRequests
+          -()                                                            
+       40 -    {                                                         
+     … +228 lines (ctrl+o to expand)
+  ⎿  (timeout 5m)
+
+● I added the 7 tests in tests/HemaFlow.Tests/LastUnitTests.cs, and the whole
+  suite passes. That is the only new file, src and the existing tests are
+  unchanged, and nothing is committed.
+
+  Passed!  - Failed: 0, Passed: 260, Skipped: 0, Total: 260 - HemaFlow.Tests.dll
+  (net10.0)
+
+  New tests
+  - T53_BloodUnitTakenExceptionHasMessageWithRequestIdAndKeepsInnerException
+  - T54_UnitAllocatedToFirstRequestCannotBeAllocatedToSecondRequest
+  - T54_TwoAvailableUnitsAreAllocatedToTwoRequests
+  - T55_RepeatedSelectionSkipsAllocatedUnitAndReturnsNextOne
+  - T55_SelectionWithNothingAllocatedReturnsUnitThatExpiresFirst
+  - T56_SecondRequestFindsNoUnitAndGoesOnHoldForShortage
+  - T56_OnHoldRequestIsAllocatedUnitReturnedByCancelledRequest
+
+  Do they fail when a rule breaks? I broke six rules one at a time in a
+  temporary copy outside your repo, and each break made at least one new test
+  fail:
+
+  ┌───────────────────────────────────────┬─────────────────────────────────┐
+  │              Broken rule              │          Failing test           │
+  ├───────────────────────────────────────┼─────────────────────────────────┤
+  │ An allocated unit can be allocated    │ T54 rejected case               │
+  │ again                                 │                                 │
+  ├───────────────────────────────────────┼─────────────────────────────────┤
+  │ FEFO ignores the Allocated status     │ T55 repeated selection, T56     │
+  │                                       │ shortage                        │
+  ├───────────────────────────────────────┼─────────────────────────────────┤
+  │ FEFO order is reversed                │ T55 nothing allocated           │
+  ├───────────────────────────────────────┼─────────────────────────────────┤
+  │ Cancel does not return the unit to    │ T56 after cancel                │
+  │ Available                             │                                 │
+  ├───────────────────────────────────────┼─────────────────────────────────┤
+  │ HoldReason is not cleared             │ T56 after cancel                │
+  ├───────────────────────────────────────┼─────────────────────────────────┤
+  │ The inner exception is dropped        │ T53                             │
+  └───────────────────────────────────────┴─────────────────────────────────┘
+
+  Overlap with existing tests: no existing test checks exactly the same thing,
+  so I left nothing out. Two come close:
+  - T10_PutOnHoldOfNewRequestIsAccepted already checks the PutOnHold half of the
+    T56 shortage case. The new test adds the empty selection.
+  - T05_FefoTakesOnlyRequestedQuantity already checks that the earliest unit is
+    picked for quantity 1, but with four units. I kept the T55 version because
+    it is the accepted case for the repeated selection.
+
+  Indentation: I indented continuation lines by 8 spaces, as you asked, but your
+  existing tests use 4. It affects only two lines, 16 and 28, if you want them
+  to match.
+
+✻ Sautéed for 2m 9s · done 11:30 AM

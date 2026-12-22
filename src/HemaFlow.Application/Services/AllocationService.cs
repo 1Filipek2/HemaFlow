@@ -30,8 +30,20 @@ public sealed class AllocationService(IHemaFlowDbContext db, ICurrentUser curren
             request.CompleteAllocation();
         }
 
-        await db.SaveChangesAsync(ct);
+        await SaveAllocationAsync(bloodRequestId, ct);
         return await bloodRequests.GetAsync(bloodRequestId, ct);
+    }
+
+    private async Task SaveAllocationAsync(int bloodRequestId, CancellationToken ct)
+    {
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException ex) when (ex.Entries.Any(e => e.Entity is BloodUnit))
+        {
+            throw new BloodUnitTakenException(bloodRequestId, ex);
+        }
     }
 
     private Task<List<BloodUnit>> LoadCandidatesAsync(BloodRequest request, DateOnly today, CancellationToken ct) =>
