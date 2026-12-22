@@ -4,6 +4,7 @@ namespace HemaFlow.Api.Auth;
 
 public sealed class ClaimsCurrentUser(IHttpContextAccessor accessor) : ICurrentUser
 {
+    public int? UserId => ReadId(HemaFlowClaims.UserId);
     public int? BloodEstablishmentId => ReadId(HemaFlowClaims.BloodEstablishmentId);
     public int? HospitalId => ReadId(HemaFlowClaims.HospitalId);
 

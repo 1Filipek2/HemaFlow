@@ -230,6 +230,51 @@ namespace HemaFlow.Infrastructure.Migrations
                     b.ToTable("blood_units", (string)null);
                 });
 
+            modelBuilder.Entity("HemaFlow.Domain.ChangeEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("action");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<int>("ChangedByUserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("changed_by_user_id");
+
+                    b.Property<int>("EntityId")
+                        .HasColumnType("integer")
+                        .HasColumnName("entity_id");
+
+                    b.Property<string>("EntityName")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("entity_name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_change_entries");
+
+                    b.HasIndex("ChangedByUserId")
+                        .HasDatabaseName("ix_change_entries_changed_by_user_id");
+
+                    b.HasIndex("EntityName", "EntityId")
+                        .HasDatabaseName("ix_change_entries_entity_name_entity_id");
+
+                    b.ToTable("change_entries", (string)null);
+                });
+
             modelBuilder.Entity("HemaFlow.Domain.Donation", b =>
                 {
                     b.Property<int>("Id")
@@ -502,6 +547,47 @@ namespace HemaFlow.Infrastructure.Migrations
                     b.Navigation("BloodRequest");
 
                     b.Navigation("Donation");
+                });
+
+            modelBuilder.Entity("HemaFlow.Domain.ChangeEntry", b =>
+                {
+                    b.HasOne("HemaFlow.Domain.UserAccount", "ChangedByUser")
+                        .WithMany()
+                        .HasForeignKey("ChangedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_change_entries_user_accounts_changed_by_user_id");
+
+                    b.OwnsMany("HemaFlow.Domain.FieldChange", "Changes", b1 =>
+                        {
+                            b1.Property<int>("ChangeEntryId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd();
+
+                            b1.Property<string>("Field")
+                                .IsRequired();
+
+                            b1.Property<string>("NewValue");
+
+                            b1.Property<string>("OldValue");
+
+                            b1.HasKey("ChangeEntryId", "__synthesizedOrdinal");
+
+                            b1.ToTable("change_entries");
+
+                            b1
+                                .ToJson("changes")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ChangeEntryId")
+                                .HasConstraintName("fk_change_entries_change_entries_change_entry_id");
+                        });
+
+                    b.Navigation("ChangedByUser");
+
+                    b.Navigation("Changes");
                 });
 
             modelBuilder.Entity("HemaFlow.Domain.Donation", b =>

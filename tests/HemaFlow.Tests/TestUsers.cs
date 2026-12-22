@@ -12,6 +12,7 @@ public sealed class FakeCurrentUser : ICurrentUser
     public static readonly FakeCurrentUser HospitalUser = new() { HospitalId = TestData.HospitalId };
     public static readonly FakeCurrentUser Nobody = new();
 
+    public int? UserId { get; init; }
     public int? BloodEstablishmentId { get; init; }
     public int? HospitalId { get; init; }
 }
@@ -27,6 +28,7 @@ public sealed class ThrowingDbContext : IHemaFlowDbContext
     public DbSet<BloodUnit> BloodUnits => throw Used();
     public DbSet<BloodRequest> BloodRequests => throw Used();
     public DbSet<UserAccount> UserAccounts => throw Used();
+    public DbSet<ChangeEntry> ChangeEntries => throw Used();
 
     public DatabaseFacade Database => throw Used();
     public ChangeTracker ChangeTracker => throw Used();

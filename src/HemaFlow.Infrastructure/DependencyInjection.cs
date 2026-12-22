@@ -38,5 +38,12 @@ public sealed class DesignTimeFactory : IDesignTimeDbContextFactory<HemaFlowDbCo
         new(new DbContextOptionsBuilder<HemaFlowDbContext>()
             .UseNpgsql("Host=localhost;Port=5432;Database=hemaflow;Username=hemaflow;Password=hemaflow")
             .UseSnakeCaseNamingConvention()
-            .Options);
+            .Options, new DesignTimeUser(), TimeProvider.System);
+
+    private sealed class DesignTimeUser : ICurrentUser
+    {
+        public int? UserId => null;
+        public int? BloodEstablishmentId => null;
+        public int? HospitalId => null;
+    }
 }

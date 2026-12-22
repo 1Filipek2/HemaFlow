@@ -5,7 +5,8 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace HemaFlow.Infrastructure;
 
-public sealed class HemaFlowDbContext(DbContextOptions<HemaFlowDbContext> options) : DbContext(options), IHemaFlowDbContext
+public sealed class HemaFlowDbContext(DbContextOptions<HemaFlowDbContext> options, ICurrentUser currentUser,
+    TimeProvider time) : DbContext(options), IHemaFlowDbContext
 {
     public DbSet<BloodEstablishment> BloodEstablishments => Set<BloodEstablishment>();
     public DbSet<Hospital> Hospitals => Set<Hospital>();
@@ -14,6 +15,22 @@ public sealed class HemaFlowDbContext(DbContextOptions<HemaFlowDbContext> option
     public DbSet<BloodUnit> BloodUnits => Set<BloodUnit>();
     public DbSet<BloodRequest> BloodRequests => Set<BloodRequest>();
     public DbSet<UserAccount> UserAccounts => Set<UserAccount>();
+    public DbSet<ChangeEntry> ChangeEntries => Set<ChangeEntry>();
+
+    public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        var pending = PendingChange.Collect(ChangeTracker);
+        if (currentUser.UserId is not { } userId || pending.Count == 0)
+            return await base.SaveChangesAsync(cancellationToken);
+
+        await using var transaction = await Database.BeginTransactionAsync(cancellationToken);
+        var saved = await base.SaveChangesAsync(cancellationToken);
+        var now = time.GetUtcNow();
+        ChangeEntries.AddRange(pending.Select(p => p.ToEntry(userId, now)));
+        await base.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return saved;
+    }
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -103,6 +120,16 @@ public sealed class HemaFlowDbContext(DbContextOptions<HemaFlowDbContext> option
             e.HasOne<BloodEstablishment>().WithMany().HasForeignKey(x => x.BloodEstablishmentId)
                 .OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Hospital>().WithMany().HasForeignKey(x => x.HospitalId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<ChangeEntry>(e =>
+        {
+            e.Property(x => x.EntityName).HasMaxLength(50);
+            e.Property(x => x.Action).HasConversion<string>().HasMaxLength(20);
+            e.OwnsMany(x => x.Changes, c => c.ToJson());
+            e.HasOne(x => x.ChangedByUser).WithMany().HasForeignKey(x => x.ChangedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.EntityName, x.EntityId });
         });
     }
 
