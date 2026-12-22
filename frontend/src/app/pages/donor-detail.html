@@ -1,0 +1,184 @@
+<app-page-header back="donors" [title]="title()" [live]="donor">
+  @if (donor.value(); as item) {
+    @if (isOwn(item)) {
+      <button class="btn" type="button" appWrite (click)="edit(item)">
+        <app-icon name="edit" />{{ t.actions.edit }}
+      </button>
+    }
+    <button
+      class="btn"
+      type="button"
+      appWrite
+      [class.primary]="item.eligibility === 'Eligible'"
+      (click)="record(item, null)"
+    >
+      <app-icon name="add" />{{ t.donor.recordDonation }}
+    </button>
+    @if (isOwn(item)) {
+      <button
+        class="btn icon"
+        type="button"
+        [attr.aria-label]="t.actions.more"
+        [matTooltip]="t.actions.more"
+        [matMenuTriggerFor]="more"
+      >
+        <app-icon name="more" />
+      </button>
+      <mat-menu #more="matMenu" xPosition="before">
+        <button
+          mat-menu-item
+          class="menu-danger"
+          type="button"
+          [disabled]="item.donationCount > 0"
+          (click)="remove(item)"
+        >
+          {{ item.donationCount > 0 ? t.donor.cannotDelete : t.donor.deleteConfirm }}
+        </button>
+      </mat-menu>
+    }
+  }
+</app-page-header>
+
+@if (donor.value(); as item) {
+  @if (!isOwn(item)) {
+    <p class="notice"><app-icon name="info" />{{ t.donor.otherStation }}</p>
+  }
+  <div class="columns">
+    <div class="stack">
+      <section class="panel">
+        <div class="panel-head">
+          <h2>{{ t.donor.donations }}</h2>
+        </div>
+        @if (donations.value(); as rows) {
+          <ul class="donations">
+            @for (donation of rows; track donation.id) {
+              <li [class.fresh]="donations.changed().has(donation.id)">
+                <div class="head">
+                  <h3>{{ donation.date | day }}</h3>
+                  <span class="muted">{{ donation.volumeMl | volume }}</span>
+                  <app-donation-status [value]="donation.status" />
+                  @if (donation.status === 'Collected' && isOwn(donation)) {
+                    <span class="tools">
+                      <button
+                        class="btn compact"
+                        type="button"
+                        appWrite
+                        (click)="record(item, donation)"
+                      >
+                        {{ t.actions.edit }}
+                      </button>
+                      <button
+                        class="btn compact"
+                        type="button"
+                        appWrite
+                        (click)="test(item, donation)"
+                      >
+                        <app-icon name="flask" [size]="16" />{{ t.donor.testResult }}
+                      </button>
+                    </span>
+                  }
+                </div>
+                @if (donation.testedAt; as tested) {
+                  <p class="muted small">
+                    {{ t.donor.tested | fill: { date: tested | moment }
+                    }}{{ donation.testNote ? ': ' + donation.testNote : '' }}
+                  </p>
+                }
+                @if (!isOwn(donation)) {
+                  <p class="muted small">
+                    {{ t.donor.donationOther }}
+                    {{ directory.stationName(donation.bloodEstablishmentId) }}
+                  </p>
+                }
+                <ul class="units">
+                  @for (unit of donation.units; track unit.id) {
+                    <li>
+                      <app-component [value]="unit.componentType" />
+                      <span>
+                        @if (isOwn(unit)) {
+                          <a [routerLink]="['/units', unit.id]">{{
+                            t.units.one | fill: { id: unit.id }
+                          }}</a>
+                        } @else {
+                          {{ t.units.one | fill: { id: unit.id } }}
+                        }
+                      </span>
+                      <span class="muted">{{ unit.volumeMl | volume }}</span>
+                      <app-expiry [unit]="unit" [tagged]="true" />
+                      <app-unit-status [value]="unit.status" [expired]="unit.isExpired" />
+                    </li>
+                  }
+                </ul>
+              </li>
+            } @empty {
+              <app-state
+                icon="redCells"
+                [title]="t.donor.noDonations"
+                [text]="t.donor.noDonationsText"
+              />
+            }
+          </ul>
+        } @else if (donations.error(); as problem) {
+          <app-state [error]="problem">
+            <button class="btn" type="button" (click)="donations.reload()">
+              {{ t.actions.retry }}
+            </button>
+          </app-state>
+        } @else {
+          <app-skeleton-rows [rows]="3" />
+        }
+      </section>
+      <app-history [source]="history" />
+    </div>
+
+    <aside class="panel person">
+      <div class="top">
+        <app-drop [value]="item.bloodGroup" [large]="true" />
+        <div>
+          <app-eligibility [value]="item.eligibility" />
+          <p class="small">
+            @if (item.eligibility === 'AgeDeferral') {
+              {{ t.donor.ageLimit }}
+            } @else if (item.nextEligibleDate) {
+              {{ t.donor.nextDate }}: <strong>{{ item.nextEligibleDate | day }}</strong>
+            }
+          </p>
+        </div>
+      </div>
+      <dl class="facts">
+        <div class="wide">
+          <dt>{{ t.donors.born }}</dt>
+          <dd>{{ item.dateOfBirth | day }} ({{ age() | plural: t.plural.years }})</dd>
+        </div>
+        <div class="wide">
+          <dt>{{ t.donor.email }}</dt>
+          <dd>
+            @if (item.email) {
+              <a [href]="'mailto:' + item.email">{{ item.email }}</a>
+            } @else {
+              <span class="muted">{{ t.app.none }}</span>
+            }
+          </dd>
+        </div>
+        <div class="wide">
+          <dt>{{ t.common.station }}</dt>
+          <dd>{{ directory.stationName(item.bloodEstablishmentId) }}</dd>
+        </div>
+      </dl>
+    </aside>
+  </div>
+} @else if (donor.error(); as problem) {
+  <section class="panel">
+    @if (problem.status === 404) {
+      <app-state icon="search" [title]="t.donor.missing" [text]="t.donor.missingText">
+        <a class="btn primary" routerLink="/donors">{{ t.donor.toList }}</a>
+      </app-state>
+    } @else {
+      <app-state [error]="problem">
+        <button class="btn" type="button" (click)="donor.reload()">{{ t.actions.retry }}</button>
+      </app-state>
+    }
+  </section>
+} @else {
+  <section class="panel"><app-skeleton-rows [rows]="6" /></section>
+}

@@ -1,0 +1,129 @@
+<app-page-header [title]="t.reports.title" [live]="usage">
+  <button class="btn" type="button" [disabled]="rows().length === 0" (click)="export()">
+    <app-icon name="download" />{{ t.reports.export }}
+  </button>
+</app-page-header>
+
+<section class="panel">
+  <div class="filters">
+    <app-filter
+      [label]="t.reports.quick"
+      [options]="presets"
+      [allowAll]="!preset()"
+      [allText]="t.reports.custom"
+      [marked]="false"
+      [value]="preset()"
+      (valueChange)="choose($event)"
+    />
+    <app-date-filter
+      [label]="t.reports.from"
+      [max]="today"
+      [marked]="false"
+      [value]="from()"
+      (valueChange)="query.set('from', $event)"
+    />
+    <app-date-filter
+      [label]="t.reports.to"
+      [max]="today"
+      [marked]="false"
+      [value]="to()"
+      (valueChange)="query.set('to', $event)"
+    />
+  </div>
+  @if (!valid()) {
+    <app-state icon="alert" [title]="t.reports.invalidRange" />
+  } @else if (usage.value()) {
+    @if (rows().length > 0) {
+      <div class="totals" [class.dim]="usage.switching()">
+        <p>
+          <span class="muted small">{{ t.reports.totalUnits }}</span><strong>{{ units() }}</strong>
+        </p>
+        <p>
+          <span class="muted small">{{ t.reports.totalVolume }}</span><strong>{{
+            volume() | volume
+          }}</strong>
+        </p>
+      </div>
+    } @else {
+      <app-state icon="activity" [title]="t.reports.empty" [text]="t.reports.emptyText" />
+    }
+  } @else if (usage.error(); as problem) {
+    <app-state [error]="problem">
+      <button class="btn" type="button" (click)="usage.reload()">{{ t.actions.retry }}</button>
+    </app-state>
+  } @else {
+    <app-skeleton-rows [rows]="3" />
+  }
+</section>
+
+@if (valid() && rows().length > 0) {
+  <div class="charts" [class.dim]="usage.switching()">
+    <section class="panel">
+      <div class="panel-head">
+        <h2>{{ yearly() ? t.reports.byYear : t.reports.byMonth }}</h2>
+      </div>
+      <ol class="months">
+        @for (month of columns(); track month.key) {
+          <li
+            tabindex="0"
+            [attr.aria-label]="describe(month.name, month.count)"
+            [matTooltip]="describe(month.name, month.count)"
+            matTooltipPosition="above"
+          >
+            <span class="value" aria-hidden="true">{{ month.count || '' }}</span>
+            <span class="track" aria-hidden="true"
+              ><span class="bar" [style.height.%]="(month.count / top()) * 100"></span
+            ></span>
+            <span class="label" aria-hidden="true">{{ month.short }}<br />{{ month.year }}</span>
+          </li>
+        }
+      </ol>
+    </section>
+    <section class="panel">
+      <div class="panel-head">
+        <h2>{{ t.reports.byHospital }}</h2>
+      </div>
+      <ul class="hospitals">
+        @for (hospital of hospitals(); track hospital.id) {
+          <li>
+            <p>
+              <span>{{ hospital.name }}</span><strong>{{
+                hospital.count | plural: t.plural.units
+              }}</strong>
+            </p>
+            <span
+              class="bar"
+              [style.width.%]="(hospital.count / hospitals()[0].count) * 100"
+            ></span>
+            <span class="muted small">{{ hospital.volume | volume }}</span>
+          </li>
+        }
+      </ul>
+    </section>
+  </div>
+  <section class="panel">
+    <div class="panel-head">
+      <h2>{{ t.reports.table }}</h2>
+    </div>
+    <table class="data">
+      <thead>
+        <tr>
+          <th scope="col">{{ t.reports.month }}</th>
+          <th scope="col">{{ t.common.hospital }}</th>
+          <th scope="col" class="num">{{ t.reports.units }}</th>
+          <th scope="col" class="num">{{ t.common.volume }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.year + '-' + row.month + '-' + row.hospitalId) {
+          <tr>
+            <td>{{ monthName(row) }}</td>
+            <td>{{ row.hospitalName }}</td>
+            <td class="num">{{ row.unitCount }}</td>
+            <td class="num nowrap">{{ row.volumeMl | volume }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </section>
+}

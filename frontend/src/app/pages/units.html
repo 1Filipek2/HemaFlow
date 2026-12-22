@@ -1,0 +1,122 @@
+<app-page-header [title]="t.units.title" [live]="list" />
+
+<section class="panel">
+  <div class="filters">
+    <app-filter
+      [label]="t.common.bloodGroup"
+      [options]="groups"
+      [value]="query.get('bloodGroup')"
+      (valueChange)="query.set('bloodGroup', $event)"
+    />
+    <app-filter
+      [label]="t.common.component"
+      [options]="components"
+      [value]="query.get('componentType')"
+      (valueChange)="query.set('componentType', $event)"
+    />
+    <app-filter
+      [label]="t.common.status"
+      [options]="statuses"
+      [value]="query.get('status')"
+      (valueChange)="query.set('status', $event)"
+    />
+    <app-date-filter
+      [label]="t.units.expiresBy"
+      [value]="expiresBy()"
+      (valueChange)="query.set('expiresBy', $event)"
+    />
+    <app-sort-select [names]="t.units.sort" [query]="query" [fallback]="fallback" class="alone" />
+    @if (query.filtered() && list.value()?.items?.length !== 0) {
+      <button class="btn quiet" type="button" (click)="query.clear()">
+        <app-icon name="close" [size]="16" />{{ t.actions.clearFilters }}
+      </button>
+    }
+  </div>
+
+  @if (list.value(); as result) {
+    @if (result.items.length > 0) {
+      <table class="data cards" [class.dim]="list.switching()">
+        <thead>
+          <tr>
+            <th scope="col">{{ t.common.number }}</th>
+            <th
+              scope="col"
+              appSort="bloodGroup"
+              [names]="t.units.sort"
+              [query]="query"
+              [fallback]="fallback"
+            ></th>
+            <th
+              scope="col"
+              appSort="componentType"
+              [names]="t.units.sort"
+              [query]="query"
+              [fallback]="fallback"
+            ></th>
+            <th scope="col" class="num">{{ t.common.volume }}</th>
+            <th
+              scope="col"
+              appSort="expiryDate"
+              [names]="t.units.sort"
+              [query]="query"
+              [fallback]="fallback"
+            ></th>
+            <th
+              scope="col"
+              appSort="status"
+              [names]="t.units.sort"
+              [query]="query"
+              [fallback]="fallback"
+            ></th>
+            <th scope="col">{{ t.units.request }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (unit of result.items; track unit.id) {
+            <tr class="opens" [class.changed]="list.changed().has(unit.id)">
+              <td>
+                <a class="main-link" [routerLink]="['/units', unit.id]">
+                  <span class="prefix">{{ t.units.one | fill: { id: '' } }}</span>{{ unit.id }}
+                </a>
+              </td>
+              <td><app-group [value]="unit.bloodGroup" /></td>
+              <td><app-component [value]="unit.componentType" /></td>
+              <td class="num">{{ unit.volumeMl | volume }}</td>
+              <td class="wide span" [attr.data-label]="t.units.expiry">
+                <app-expiry [unit]="unit" [tagged]="true" />
+              </td>
+              <td><app-unit-status [value]="unit.status" [expired]="unit.isExpired" /></td>
+              <td [class.hide-phone]="!unit.bloodRequestId">
+                @if (unit.bloodRequestId; as requestId) {
+                  <a class="tap" [routerLink]="['/requests', requestId]">{{
+                    t.requests.one | fill: { id: requestId }
+                  }}</a>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <app-pager [result]="result" (page)="query.goTo($event)" />
+    } @else if (query.filtered() || query.page() > 1) {
+      <app-state icon="search" [title]="t.list.noResults" [text]="t.list.noResultsText">
+        <button class="btn" type="button" (click)="query.clear()">
+          {{ t.actions.clearFilters }}
+        </button>
+      </app-state>
+    } @else {
+      <app-state icon="stock" [title]="t.units.empty" [text]="t.units.emptyText">
+        <a class="btn" routerLink="/donors">{{ t.units.toDonors }}</a>
+      </app-state>
+    }
+  } @else if (list.error(); as problem) {
+    <app-state [error]="problem">
+      <button class="btn" type="button" (click)="list.reload()">{{ t.actions.retry }}</button>
+      <button class="btn" type="button" (click)="query.clear()">
+        {{ t.actions.clearFilters }}
+      </button>
+    </app-state>
+  } @else {
+    <app-skeleton-rows />
+  }
+</section>

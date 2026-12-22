@@ -1,0 +1,141 @@
+<app-page-header [title]="t.requests.title" [live]="list">
+  @if (!session.isLab()) {
+    <button class="btn primary" type="button" appWrite (click)="create()">
+      <app-icon name="add" />{{ t.requests.new }}
+    </button>
+  }
+</app-page-header>
+
+<section class="panel">
+  <div class="filters">
+    <app-filter
+      [label]="t.common.status"
+      [options]="statuses"
+      [value]="query.get('status')"
+      (valueChange)="query.set('status', $event)"
+    />
+    <app-filter
+      [label]="t.requests.priority"
+      [options]="priorities"
+      [value]="query.get('priority')"
+      (valueChange)="query.set('priority', $event)"
+    />
+    <app-filter
+      [label]="t.common.component"
+      [options]="components"
+      [value]="query.get('componentType')"
+      (valueChange)="query.set('componentType', $event)"
+    />
+    @if (session.isLab()) {
+      <app-filter
+        [label]="t.common.hospital"
+        [options]="hospitals()"
+        [value]="query.get('hospitalId')"
+        (valueChange)="query.set('hospitalId', $event)"
+      />
+    }
+    <app-sort-select
+      [names]="t.requests.sort"
+      [query]="query"
+      [fallback]="fallback"
+      class="alone"
+    />
+    @if (query.filtered() && list.value()?.items?.length !== 0) {
+      <button class="btn quiet" type="button" (click)="query.clear()">
+        <app-icon name="close" [size]="16" />{{ t.actions.clearFilters }}
+      </button>
+    }
+  </div>
+
+  @if (list.value(); as result) {
+    @if (result.items.length > 0) {
+      <table class="data cards" [class.dim]="list.switching()">
+        <thead>
+          <tr>
+            <th scope="col">{{ t.common.number }}</th>
+            <th scope="col">{{ t.requests.patient }}</th>
+            <th scope="col">{{ t.common.component }}</th>
+            <th scope="col" class="num">{{ t.requests.quantity }}</th>
+            @if (session.isLab()) {
+              <th scope="col">{{ t.common.hospital }}</th>
+            }
+            <th
+              scope="col"
+              appSort="priority"
+              [names]="t.requests.sort"
+              [query]="query"
+              [fallback]="fallback"
+            ></th>
+            <th
+              scope="col"
+              appSort="status"
+              [names]="t.requests.sort"
+              [query]="query"
+              [fallback]="fallback"
+            ></th>
+            <th
+              scope="col"
+              appSort="createdAt"
+              [names]="t.requests.sort"
+              [query]="query"
+              [fallback]="fallback"
+            ></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (request of result.items; track request.id) {
+            <tr class="opens" [class.changed]="list.changed().has(request.id)">
+              <td>
+                <a class="main-link" [routerLink]="['/requests', request.id]">
+                  <span class="prefix">{{ t.requests.one | fill: { id: '' } }}</span>{{
+                    request.id
+                  }}
+                </a>
+              </td>
+              <td><app-group [value]="request.patientBloodGroup" /></td>
+              <td class="wide">
+                <span class="only-phone">{{ request.quantity | plural: t.plural.units }}</span>
+                <app-component [value]="request.componentType" />
+              </td>
+              <td class="num hide-phone" [attr.data-label]="t.requests.quantity">
+                {{ request.quantity }}
+              </td>
+              @if (session.isLab()) {
+                <td class="wide">{{ request.hospitalName }}</td>
+              }
+              <td><app-priority [value]="request.priority" /></td>
+              <td><app-request-status [value]="request.status" /></td>
+              <td class="muted wide">
+                <span [matTooltip]="request.createdAt | moment">{{
+                  request.createdAt | fromNow
+                }}</span>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <app-pager [result]="result" (page)="query.goTo($event)" />
+    } @else if (query.filtered() || query.page() > 1) {
+      <app-state icon="search" [title]="t.list.noResults" [text]="t.list.noResultsText">
+        <button class="btn" type="button" (click)="query.clear()">
+          {{ t.actions.clearFilters }}
+        </button>
+      </app-state>
+    } @else {
+      <app-state
+        icon="requests"
+        [title]="t.requests.empty"
+        [text]="session.isLab() ? t.requests.emptyLab : t.requests.emptyHospital"
+      />
+    }
+  } @else if (list.error(); as problem) {
+    <app-state [error]="problem">
+      <button class="btn" type="button" (click)="list.reload()">{{ t.actions.retry }}</button>
+      <button class="btn" type="button" (click)="query.clear()">
+        {{ t.actions.clearFilters }}
+      </button>
+    </app-state>
+  } @else {
+    <app-skeleton-rows />
+  }
+</section>

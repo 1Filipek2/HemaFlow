@@ -1,0 +1,25 @@
+@page {
+  size: A4;
+  margin: 18mm;
+}
+
+@media print {
+  :root,
+  [data-theme] {
+    color-scheme: light;
+  }
+
+  body {
+    background: #fff;
+    font-size: 11pt;
+  }
+
+  .no-print,
+  .cdk-overlay-container {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block;
+  }
+}

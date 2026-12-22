@@ -1,0 +1,237 @@
+<app-page-header [title]="t.overview.title" [live]="requests">
+  <a class="btn" routerLink="/donors" [queryParams]="{ open: 'new' }">
+    <app-icon name="donors" />{{ t.donors.new }}
+  </a>
+  <a class="btn primary" routerLink="/donors" [queryParams]="{ open: 'donation' }">
+    <app-icon name="add" />{{ t.overview.newDonation }}
+  </a>
+</app-page-header>
+
+<div class="work">
+  <section class="panel">
+    <div class="panel-head">
+      <h2>{{ t.overview.waiting }}</h2>
+      @if (waiting(); as data) {
+        <div class="row small">
+          <a routerLink="/requests" [queryParams]="{ status: 'New', sort: '-priority' }"
+            >{{ t.requestStatus.New }}: {{ data.fresh }}</a
+          >
+          <a routerLink="/requests" [queryParams]="{ status: 'OnHold', sort: '-priority' }"
+            >{{ t.requestStatus.OnHold }}: {{ data.held }}</a
+          >
+        </div>
+      }
+    </div>
+    @if (waiting(); as data) {
+      <ul class="list">
+        @for (request of data.items; track request.id) {
+          <li [class.fresh]="requests.changed().has(request.id)">
+            <a class="line" [routerLink]="['/requests', request.id]">
+              <app-group [value]="request.patientBloodGroup" />
+              <span class="text">
+                <strong
+                  >{{ request.quantity | plural: t.plural.units }}
+                  {{ t.componentOf[request.componentType] }}</strong
+                >
+                <span class="muted small"
+                  >{{ t.requests.one | fill: { id: request.id } }}, {{ request.hospitalName }},
+                  {{ request.createdAt | fromNow }}</span
+                >
+              </span>
+              <span class="marks">
+                <app-priority class="small" [value]="request.priority" />
+                <app-request-status [value]="request.status" />
+              </span>
+            </a>
+          </li>
+        } @empty {
+          <app-state icon="check" [title]="t.overview.waitingEmpty" />
+        }
+      </ul>
+    } @else if (requests.error(); as problem) {
+      <app-state [error]="problem">
+        <button class="btn" type="button" (click)="requests.reload()">{{ t.actions.retry }}</button>
+      </app-state>
+    } @else {
+      <app-skeleton-rows [rows]="4" />
+    }
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>{{ t.overview.toIssue }}</h2>
+      @if (ready(); as data) {
+        <a class="small tap" routerLink="/requests" [queryParams]="{ status: 'Allocated' }">{{
+          data.count | plural: t.plural.requests
+        }}</a>
+      }
+    </div>
+    @if (ready(); as data) {
+      <ul class="list">
+        @for (request of data.items; track request.id) {
+          <li [class.fresh]="requests.changed().has(request.id)">
+            <a class="line" [routerLink]="['/requests', request.id]">
+              <app-group [value]="request.patientBloodGroup" />
+              <span class="text">
+                <strong
+                  >{{ request.quantity | plural: t.plural.units }}
+                  {{ t.componentOf[request.componentType] }}</strong
+                >
+                <span class="muted small"
+                  >{{ t.requests.one | fill: { id: request.id } }}, {{ request.hospitalName }}</span
+                >
+              </span>
+            </a>
+          </li>
+        } @empty {
+          <li class="quiet muted">{{ t.overview.toIssueEmpty }}</li>
+        }
+      </ul>
+    } @else if (!requests.error()) {
+      <app-skeleton-rows [rows]="2" />
+    }
+  </section>
+</div>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>{{ t.overview.stock }}</h2>
+      <p class="muted small">{{ t.overview.stockHint }}</p>
+    </div>
+    <p class="legend muted small">
+      <span class="key low"></span>{{ t.overview.legendLow | fill: { max: low } }}
+      <span class="key empty"></span>{{ t.overview.legendEmpty }}
+      <span>{{ t.overview.legendNote }}</span>
+    </p>
+  </div>
+  @if (matrix(); as rows) {
+    <div class="stock">
+      @for (row of rows; track row.component) {
+        <div class="component">
+          <p class="name">
+            <app-component [value]="row.component" />
+            @if (row.expired > 0) {
+              <span class="expired small">{{
+                t.overview.expiredExtra | fill: { count: row.expired, groups: row.expiredGroups }
+              }}</span>
+            }
+            <a
+              class="small tap"
+              routerLink="/units"
+              [queryParams]="{ componentType: row.component, status: 'Available' }"
+              >{{ row.total | plural: t.plural.units }}</a
+            >
+          </p>
+          <ul>
+            @for (cell of row.cells; track cell.group) {
+              <li>
+                <a
+                  class="cell"
+                  routerLink="/units"
+                  [class.low]="cell.count > 0 && cell.count <= low"
+                  [class.empty]="cell.count === 0"
+                  [queryParams]="{
+                    bloodGroup: cell.group,
+                    componentType: row.component,
+                    status: 'Available',
+                  }"
+                >
+                  <app-drop [value]="cell.group" [component]="row.component" />
+                  <strong>{{ cell.count }}</strong>
+                </a>
+              </li>
+            }
+          </ul>
+        </div>
+      }
+    </div>
+  } @else if (stock.error(); as problem) {
+    <app-state [error]="problem">
+      <button class="btn" type="button" (click)="stock.reload()">{{ t.actions.retry }}</button>
+    </app-state>
+  } @else {
+    <app-skeleton-rows [rows]="3" />
+  }
+</section>
+
+<div class="pair">
+  <section class="panel">
+    <div class="panel-head">
+      <h2>{{ t.overview.expiring | fill: { days } }}</h2>
+      @if (expiring(); as data) {
+        <a
+          class="small tap"
+          routerLink="/units"
+          [queryParams]="{ status: 'Available', expiresBy: data.limit }"
+          >{{ data.count | plural: t.plural.units }}</a
+        >
+      }
+    </div>
+    @if (expiring(); as data) {
+      @if (data.expired > 0) {
+        <p class="expired small">{{ t.overview.expiredPart | fill: { count: data.expired } }}</p>
+      }
+      <ul class="list">
+        @for (unit of data.items; track unit.id) {
+          <li>
+            <a class="line" [routerLink]="['/units', unit.id]">
+              <app-group [value]="unit.bloodGroup" />
+              <span class="text"
+                ><strong>{{ t.units.one | fill: { id: unit.id } }}</strong>
+                <app-component class="small" [value]="unit.componentType"
+              /></span>
+              <app-expiry class="end" [unit]="unit" />
+            </a>
+          </li>
+        } @empty {
+          <li class="quiet muted">{{ t.overview.expiringEmpty | fill: { days } }}</li>
+        }
+      </ul>
+    } @else if (!stock.error()) {
+      <app-skeleton-rows [rows]="4" />
+    }
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>{{ t.overview.testing }}</h2>
+      @if (testing.value(); as data) {
+        <span class="small muted">{{ data.count | plural: t.plural.donations }}</span>
+      }
+    </div>
+    @if (testing.value(); as data) {
+      <ul class="list">
+        @for (item of data.donations; track item.id) {
+          <li [class.fresh]="testing.changed().has(item.id)">
+            <a class="line" [routerLink]="['/donors', item.donor.id]">
+              <app-group [value]="item.donor.bloodGroup" />
+              <span class="text">
+                <strong>{{ item.donor.firstName }} {{ item.donor.lastName }}</strong>
+                <span class="muted small">{{
+                  t.overview.collected | fill: { date: item.donation.date | day }
+                }}</span>
+              </span>
+              <span class="muted small end">{{ item.donation.volumeMl | volume }}</span>
+            </a>
+          </li>
+        } @empty {
+          <li class="quiet muted">{{ t.overview.testingEmpty }}</li>
+        }
+      </ul>
+      @if (data.count > 0) {
+        <p class="foot small">
+          <a class="tap" routerLink="/units" [queryParams]="{ status: 'Quarantined' }">{{
+            t.overview.testingUnits
+          }}</a>
+        </p>
+      }
+    } @else if (testing.error(); as problem) {
+      <app-state [error]="problem">
+        <button class="btn" type="button" (click)="testing.reload()">{{ t.actions.retry }}</button>
+      </app-state>
+    } @else {
+      <app-skeleton-rows [rows]="3" />
+    }
+  </section>
+</div>
