@@ -41,6 +41,9 @@ public sealed class HemaFlowExceptionHandler(IProblemDetailsService problemDetai
             StaleVersionException =>
                 (StatusCodes.Status409Conflict, ErrorCodes.StaleVersion, "The record was changed by someone else",
                     exception.Message),
+            BloodUnitTakenException =>
+                (StatusCodes.Status409Conflict, ErrorCodes.BloodUnitTaken, "The blood unit was taken by someone else",
+                    exception.Message),
             PreconditionRequiredException =>
                 (StatusCodes.Status428PreconditionRequired, ErrorCodes.PreconditionRequired,
                     "Record version is required", exception.Message),

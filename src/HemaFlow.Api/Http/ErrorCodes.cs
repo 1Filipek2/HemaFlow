@@ -11,6 +11,7 @@ public static class ErrorCodes
     public const string MethodNotAllowed = "METHOD_NOT_ALLOWED";
     public const string UnsupportedMediaType = "UNSUPPORTED_MEDIA_TYPE";
     public const string ConcurrentUpdate = "CONCURRENT_UPDATE";
+    public const string BloodUnitTaken = "BLOOD_UNIT_TAKEN";
     public const string StaleVersion = "STALE_VERSION";
     public const string PreconditionRequired = "PRECONDITION_REQUIRED";
     public const string ConstraintViolation = "CONSTRAINT_VIOLATION";

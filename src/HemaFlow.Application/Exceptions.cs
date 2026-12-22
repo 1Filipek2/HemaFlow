@@ -10,4 +10,8 @@ public sealed class StaleVersionException(string entity, int id, uint currentVer
     public uint CurrentVersion { get; } = currentVersion;
 }
 
+public sealed class BloodUnitTakenException(int bloodRequestId, Exception innerException)
+    : Exception($"A blood unit for blood request {bloodRequestId} was taken by someone else. Repeat the allocation.",
+        innerException);
+
 public sealed class InvalidCredentialsException() : Exception("The email or password is not correct.");
