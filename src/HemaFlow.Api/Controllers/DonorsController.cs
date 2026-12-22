@@ -12,8 +12,8 @@ namespace HemaFlow.Api.Controllers;
 [Route("api/donors")]
 [Produces("application/json")]
 [Authorize(Roles = Roles.LabTechnician)]
-public sealed class DonorsController(DonorService donors, DonationService donations, DonorImportService imports)
-    : ControllerBase
+public sealed class DonorsController(DonorService donors, DonationService donations, DonorImportService imports,
+    ChangeHistoryService history) : ControllerBase
 {
     [HttpGet]
     public Task<PagedResult<DonorResponse>> List([FromQuery] DonorFilter filter, CancellationToken ct) =>
@@ -22,6 +22,10 @@ public sealed class DonorsController(DonorService donors, DonationService donati
     [HttpGet("{id:int}")]
     public Task<DonorResponse> Get(int id, CancellationToken ct) =>
         donors.GetAsync(id, ct);
+
+    [HttpGet("{id:int}/history")]
+    public Task<PagedResult<ChangeEntryResponse>> History(int id, [FromQuery] Paging paging, CancellationToken ct) =>
+        history.ForDonorAsync(id, paging, ct);
 
     [HttpPost]
     public async Task<ActionResult<DonorResponse>> Register(RegisterDonorRequest request, CancellationToken ct)
