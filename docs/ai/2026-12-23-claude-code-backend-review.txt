@@ -1,0 +1,660 @@
+ ▐▛███▛█   Claude Code v2.1.357
+▝▜██████▀  Opus 5.6 · Claude Pro
+ ▝▝   ▝▝   D:\HemaFlow
+
+
+❯ Do a code review of the whole backend of my project in D:\HemaFlow. HemaFlow  
+  is a blood bank: a transfusion station                                        
+  (role LabTechnician) keeps donors, donations and blood units, a hospital      
+  (role Hospital) asks for blood and the station                                
+  allocates and issues it. It is a semester project (C#, .NET 10, ASP.NET Core  
+  API, EF Core, PostgreSQL).                                                    
+                                                                                
+  First read docs/zadanie.md, it has the requirements and points. My project is 
+  variant B (API) with                                                          
+  bonus C. Then read the whole scope below, not only parts of it.               
+                                                                                
+  RULES                                                                         
+  Read only. Do not change, create or delete any file in D:\HemaFlow, report    
+  the findings to me.                                                           
+  No git commands that change anything, do not switch branches. README.md has   
+  unfinished changes that must not be lost.                                     
+  You can run dotnet build and dotnet test. If you need a running API, use your 
+  own temporary database and a port other                                       
+  than 5246. Never use the database hemaflow, it is mine.                       
+                                                                                
+  SCOPE                                                                         
+  src/ (Domain, Application, Infrastructure, Api, DemoClient), tests/,          
+  docker-compose.yml and .github/workflows.                                     
+  Leave out frontend/, README.md and docs/ (docs/zadanie.md is only the         
+  assignment).                                                                  
+                                                                                
+  WHAT TO CHECK, in this order                                                  
+  1. Bugs: wrong result, crash, unhandled input, wrong status transitions,      
+  dates and the Europe/Bratislava time zone,                                    
+     limits (age 18 and 65, 90 days between donations, the day of expiry).      
+  2. Authorization: for every endpoint, a lab technician sees and changes only  
+  data of their own station and a hospital                                      
+     only its own requests, also when called directly with a foreign id.        
+  3. Concurrency: ETag and If-Match, 409 STALE_VERSION and CONCURRENT_UPDATE,   
+  the race for the last unit                                                    
+     (BLOOD_UNIT_TAKEN), change history saved in the same transaction as the    
+  change.                                                                       
+  4. EF Core: needless or repeated queries, whole tables loaded into memory, a  
+  missing index, a CancellationToken that is                                    
+     not passed on.                                                             
+  5. Assignment: go through every criterion of variant B and bonus C and say    
+  whether the code really meets it and where.                                   
+  6. Code quality:                                                              
+     - responsibilities: controllers only call services, rules are in the       
+  entities, dependencies between layers go the                                  
+       right way, no class or method does too much                              
+     - encapsulation: an entity cannot be brought into an invalid state from    
+  outside, collections are read-only                                            
+     - consistency: the same problem is solved the same way everywhere (errors, 
+  validation, naming, DTOs, async)                                              
+     - C#: nullability without needless "!", correct async/await, disposal,     
+  suitable types, readable LINQ                                                 
+     - clarity: dead code, duplicates, unused members, magic numbers,           
+  misleading names, needlessly complicated places                               
+     - style: lines up to 120 columns, consistent indentation and wrapping      
+       Report only what really makes the code worse, not personal taste.        
+  7. Tests: an important rule without a test, or a test that would pass even    
+  with wrong code.                                                              
+                                                                                
+  INTENTIONAL, do not report                                                    
+  - no comments in the code, code and logs are in English                       
+  - the database password, the signing key and the demo account password are in 
+  the repository, they are for local use only                                   
+  - no registration or password change, no records of hospital stock            
+  - expired units are not discarded automatically, they only cannot be          
+  allocated or issued                                                           
+  - the import loads existing donors into memory                                
+  - unit tests do not use a database                                            
+  - GET /api/stock-availability returns the level of the exact blood group, not 
+  of compatible ones                                                            
+                                                                                
+  Verify every finding in the code before you report it: follow the whole path  
+  from the controller to the database and try                                   
+  to disprove it. Mark what you cannot confirm as unverified. If you find       
+  nothing in some area, say so, do not invent                                   
+  findings. Do not suggest a new architecture, libraries or layers, a fix must  
+  stay small and simple.                                                        
+                                                                                
+  OUTPUT                                                                        
+  1. Findings from the most serious one: file and line, what is wrong, the      
+  exact input or steps that show it, and the                                    
+     smallest possible fix. Severity: bug, risk or minor.                       
+  2. A table of the assignment criteria: met, partly met or not met, with the   
+  place in the code.                                                            
+
+● Bash(cat docs/zadanie.md && git ls-files | grep -v '^frontend/' | xargs -d
+      '\n' wc -l && git status --short)
+  ⎿  # Semestrálny projekt – Moderné programovacie jazyky
+
+     Vytvorte funkčnú aplikáciu v C# na platforme .NET, ktorá rieši problém
+     … +387 lines (ctrl+o to expand)
+
+● Bash(for f in src/HemaFlow.Domain/*.cs*; do echo "=== $f"; cat -n "$f" | tr -d
+      '\r\357\273\277'; done)
+  ⎿  === src/HemaFlow.Domain/BloodEstablishment.cs
+          1  namespace HemaFlow.Domain;
+          2
+     … +610 lines (ctrl+o to expand)
+
+● Bash(for f in $(git ls-files src/HemaFlow.Application | grep -v Services/); do
+      echo "=== $f"; cat -n "$f"; done)
+  ⎿  === src/HemaFlow.Application/DependencyInjection.cs
+          1  using HemaFlow.Application.Import;
+          2  using HemaFlow.Application.Services;
+     … +515 lines (ctrl+o to expand)
+
+● Bash(for f in src/HemaFlow.Application/Services/*; do echo "=== $f"; cat -n
+      "$f"; done)
+  ⎿  === src/HemaFlow.Application/Services/AllocationService.cs
+          1  using HemaFlow.Application.Dto;
+          2  using HemaFlow.Domain;
+     … +565 lines (ctrl+o to expand)
+
+● Bash(for f in $(git ls-files src/HemaFlow.Api .github docker-compose.yml
+      HemaFlow.slnx| grep -v '\.http$'); do echo "=== $f"; cat -n "$f"; done)
+  ⎿  === .github/workflows/ci.yml
+          1  name: CI
+          2  on: [push, pull_request]
+     … +626 lines (ctrl+o to expand)
+
+● Bash(for f in src/HemaFlow.Infrastructure/*.cs*; do echo "=== $f"; cat -n
+      "$f"; done)
+  ⎿  === src/HemaFlow.Infrastructure/DatabaseErrors.cs
+          1  using System.Data.Common;
+          2
+     … +531 lines (ctrl+o to expand)
+
+● Bash(cat
+      src/HemaFlow.Infrastructure/Migrations/HemaFlowDbContextModelSnapshot.cs;
+      for f in $(ls src/HemaFlow.Infrastructure/Migrations/2*.cs | grep -v
+      Designer); do…)
+  ⎿  // <auto-generated />
+     using System;
+     using System.Collections.Generic;
+     … +704 lines (ctrl+o to expand)
+
+● Bash(for f in $(git ls-files src/HemaFlow.DemoClient samples)
+      src/HemaFlow.Api/HemaFlow.http; do echo "=== $f"; cat -n "$f"; done)
+  ⎿  === samples/donors.csv
+          1  firstName;lastName;dateOfBirth;bloodGroup;email
+          2  Igor;Bielik;1984-02-11;A+;igor.bielik@example.com
+     … +627 lines (ctrl+o to expand)
+
+● Bash(cd /d/HemaFlow/src/HemaFlow.Domain && for f in BloodGroup BloodRequest
+      BloodUnit ChangeEntry ComponentCompatibility Donation DonationSettings
+      Donor; do echo "==…)
+  ⎿  === BloodGroup
+          1  namespace HemaFlow.Domain;
+          2
+     … +597 lines (ctrl+o to expand)
+
+● Bash(cd /d/HemaFlow/src/HemaFlow.Domain && for f in Eligibility Enums
+      FefoSelection FieldChange Hospital IVersioned InvalidInputException
+      LambdaInliner RuleCodes Rul…)
+  ⎿  === Eligibility
+          1  using System.Linq.Expressions;
+          2
+     … +302 lines (ctrl+o to expand)
+
+● Bash(cd /d/HemaFlow/src/HemaFlow.Application/Services && for f in A* BloodE*
+      BloodR* BloodU*; do echo "=== $f"; cat -n $f; done)
+  ⎿  === AllocationService.cs
+          1  using HemaFlow.Application.Dto;
+          2  using HemaFlow.Domain;
+     … +277 lines (ctrl+o to expand)
+
+● Bash(cd /d/HemaFlow/src/HemaFlow.Application/Services && for f in C* D* H* R*
+      S*; do echo "=== $f"; cat -n $f; done)
+  ⎿  === ChangeHistoryService.cs
+          1  using HemaFlow.Application.Dto;
+          2  using HemaFlow.Domain;
+     … +346 lines (ctrl+o to expand)
+
+● Bash(cd /d/HemaFlow/src/HemaFlow.Api && for f in Auth/* Controllers/*; do echo
+      "=== $f"; cat -n $f; done)
+  ⎿  === Auth/BearerSecurityTransformer.cs
+          1  using Microsoft.AspNetCore.OpenApi;
+          2  using Microsoft.OpenApi;
+     … +399 lines (ctrl+o to expand)
+
+● Bash(cd /d/HemaFlow/src/HemaFlow.Api && for f in Http/* Program.cs *.json
+      *.csproj Properties/*; do echo "=== $f"; cat -n $f; done)
+  ⎿  === Http/ETagFilter.cs
+          1  using HemaFlow.Application.Dto;
+          2  using Microsoft.AspNetCore.Mvc;
+     … +327 lines (ctrl+o to expand)
+
+● Bash(cd /d/HemaFlow/src/ && for f in HemaFlow.DemoClient/*.cs*; do echo "===
+      $f"; cat -n $f; done)
+  ⎿  === HemaFlow.DemoClient/ApiClient.cs
+          1  using System.Net.Http.Headers;
+          2  using System.Net.Http.Json;
+     … +328 lines (ctrl+o to expand)
+
+● Bash(cd /d/HemaFlow/src/ && cat -n HemaFlow.Api/HemaFlow.http; git diff
+      --stat)
+  ⎿       1  @base = http://localhost:5246
+          2  @donationDate = 2026-12-23
+          3  @donorId = 124
+     … +337 lines (ctrl+o to expand)
+
+● Bash(cd /d/HemaFlow/src/HemaFlow.Infrastructure/Migrations && for f in $(ls
+      2*.cs | grep -v Designer); do echo "=== $f"; cat $f; done)
+  ⎿  === 20261216131424_InitialCreate.cs
+     using System;
+     using Microsoft.EntityFrameworkCore.Migrations;
+     … +471 lines (ctrl+o to expand)
+
+● Bash(cd /d/HemaFlow/src/HemaFlow.Infrastructure/Migrations && sed -n '60,670p'
+      HemaFlowDbContextModelSnapshot.cs | grep -vE
+      '^\s*$|HasColumnName|HasColumnType' | cut…)
+  ⎿      b.ToTable("blood_establishments", (string)null);
+     });
+     lBuilder.Entity("HemaFlow.Domain.BloodRequest", b =>
+     … +343 lines (ctrl+o to expand)
+
+● Bash(cd /d/HemaFlow/tests/HemaFlow.Tests && sed -n '1,400p'
+      AllocationTests.cs)  ⎿  using HemaFlow.Domain;
+
+     namespace HemaFlow.Tests;
+     … +396 lines (ctrl+o to expand)
+
+● Bash(cd /d/HemaFlow/tests/HemaFlow.Tests && sed -n '401,720p'
+      AllocationTests.cs; cat BloodGroupFormatTests.cs BloodUnitDiscardTests.cs
+      CompatibilityTests.cs)
+  ⎿      [Theory]
+         [InlineData(ComponentType.Plasma, "A+", 1, Priority.Routine)]
+         [InlineData(ComponentType.RedCells, "O+", 1, Priority.Routine)]
+     … +484 lines (ctrl+o to expand)
+
+● Bash(cd /d/HemaFlow/tests/HemaFlow.Tests && cat ChangeHistoryTests.cs
+      CurrentUserTests.cs DonorEligibilityTests.cs LastUnitTests.cs)
+  ⎿  using HemaFlow.Application;
+     using HemaFlow.Application.Services;
+     using HemaFlow.Domain;
+     … +624 lines (ctrl+o to expand)
+
+● Bash(cd /d/HemaFlow/tests/HemaFlow.Tests && cat DonorImportTests.cs
+      PagingTests.cs RuleRegressionTests.cs HemaFlow.Tests.csproj)
+  ⎿  using System.Globalization;
+     using System.Text;
+     using HemaFlow.Application.Dto;
+     … +620 lines (ctrl+o to expand)
+
+● Bash(cd /d/HemaFlow/tests/HemaFlow.Tests && cat ServiceAuthorizationTests.cs
+      SortingTests.cs StockAvailabilityTests.cs TestData.cs TestUsers.cs
+      UserAccountTests.cs V…)
+  ⎿  using HemaFlow.Application;
+     using HemaFlow.Application.Dto;
+     using HemaFlow.Application.Services;
+     … +600 lines (ctrl+o to expand)
+
+● Bash(cd /d/HemaFlow && for f in BloodRequest BloodUnit ChangeEntry; do echo
+      "=== $f"; cat -n src/HemaFlow.Domain/$f.cs; done)
+  ⎿  === BloodRequest
+          1  namespace HemaFlow.Domain;
+          2
+     … +318 lines (ctrl+o to expand)
+
+● Bash(cd /d/HemaFlow && for f in ComponentCompatibility Donation
+      DonationSettings Donor; do echo "=== $f"; cat -n
+      src/HemaFlow.Domain/$f.cs; done; echo; echo LONG; gr…)
+  ⎿  === ComponentCompatibility
+          1  namespace HemaFlow.Domain;
+          2
+     … +287 lines (ctrl+o to expand)
+
+● I've finished reading the code and am now checking the README's intended
+  behavior and which members are truly unused, then I'll set up an isolated
+  Postgres copy to test the suspected problems. · summary
+
+● Bash(cat README.md; echo ======; for m in 'CanTransitionTo' 'EligibilityOn'
+      'AgeOn' 'EnsureEligibleAge' 'EnsureCanAllocateTo' 'StartOfDay'
+      'ChangeTracker' '\.Entry<\…)
+  ⎿  # HemaFlow
+
+     Webové API pre krvnú banku. Transfúzna stanica v ňom eviduje darcov, o
+     … +288 lines (ctrl+o to expand)
+
+● Bash(S="/c/Users/rybak/AppData/Local/Temp/claude/s/800069517525/scratchpad";
+      mkdir -p $S/copy && cd /d/HemaFlow && git ls-files src tests HemaFlow.slnx
+      samples | tar…)
+  ⎿  HemaFlow.slnx
+     samples
+     src
+     … +25 lines (ctrl+o to expand)
+  ⎿  Shell cwd was reset to D:\HemaFlow
+  ⎿  (timeout 6m 40s)
+
+● Build is clean and 289 tests pass. Now I'll start the copy on port 5999
+  against the temporary database.
+
+● Bash(S="/c/Users/rybak/AppData/Local/Temp/claude/s/800069517525/scratchpad";
+      cd $S/copy/src/HemaFlow.Api && ASPNETCORE_ENVIRONMENT=Development
+      ASPNETCORE_URLS=http:/…)
+  ⎿  Running in the background (↓ to manage)
+
+  Made 4 scratchpad edits +161 (ctrl+o to expand)
+
+● Bash(S="/c/Users/rybak/AppData/Local/Temp/claude/s/800069517525/scratchpad";
+      cd $S; for i in $(seq 60); do curl -s -o /dev/null
+      http://localhost:5999/openapi/v1.json…)
+  ⎿  seeded ids:
+     123|109|218|7|Starosta|2 New|1 OnHold|
+     == role matrix without foreign ids
+     … +160 lines (ctrl+o to expand)
+  ⎿  Shell cwd was reset to D:\HemaFlow
+  ⎿  (timeout 2m 50s)
+
+● Several real problems reproduced; next I'm running three independent checks
+  (the .http scenarios, demo client and history atomicity on a fresh database,
+  mutants against the test suite, and a build with my candidate fixes). 
+  · summary
+
+  Made 2 scratchpad edits +61 (ctrl+o to expand)
+
+● Bash(S="/c/Users/rybak/AppData/Local/Temp/claude/s/800069517525/scratchpad";
+      cd $S && python prep.py "$(cygpath -m $S)" && docker exec
+      hemaflow-review-tmp psql -U re…)
+  ⎿  ## MUTANTS
+       Determining projects to restore...
+     Test run for C:\Users\rybak\AppData\Local\Temp\claude\s\800069517525\s
+     … +19 lines (ctrl+o to expand)
+  ⎿  Shell cwd was reset to D:\HemaFlow
+  ⎿  (timeout 2m 50s)
+
+● Bash(S="/c/Users/rybak/AppData/Local/Temp/claude/s/800069517525/scratchpad";
+      grep -nE "^\s+(System|Npgsql|Microsoft)\.[A-Za-z.]*Exception|^(System|Npgs
+      ql|Microsoft)[…)
+  ⎿        2  ---> Npgsql.PostgresException (0x80004005): 22021: invalid by
+     te sequence for encoding "UTF8": 0x00
+          44  ---> Npgsql.PostgresException (0x80004005): 23505: duplicate
+     … +14 lines (ctrl+o to expand)
+
+● All six mutants survive the full suite, including ones that allow incompatible
+  blood. Now I'll run the original build on a fresh database and the fixed
+  build side by side.
+
+● Bash(S="/c/Users/rybak/AppData/Local/Temp/claude/s/800069517525/scratchpad";
+      cd $S/copy/src/HemaFlow.Api && ASPNETCORE_ENVIRONMENT=Development
+      ASPNETCORE_URLS=http:/…)
+  ⎿  Running in the background (↓ to manage)
+
+● Bash(S="/c/Users/rybak/AppData/Local/Temp/claude/s/800069517525/scratchpad";
+      cd $S/fixed/src/HemaFlow.Api && ASPNETCORE_ENVIRONMENT=Development
+      ASPNETCORE_URLS=http:…)
+  ⎿  Running in the background (↓ to manage)
+
+  Made 1 scratchpad edit +17 (ctrl+o to expand)
+
+● Bash(S="/c/Users/rybak/AppData/Local/Temp/claude/s/800069517525/scratchpad";
+      cd $S; for p in 5998 5997; do for i in $(seq 60); do curl -s -o /dev/null
+      http://localho…)
+  ⎿  ######## http
+     ok  1.8 Allocate compatible units - 200 => 200 None {"id": 8, "hospita
+     lId": 1, "hospitalName": "Nemocnica Bratislava", "bloodEstablishmentId
+     … +135 lines (ctrl+o to expand)
+  ⎿  Shell cwd was reset to D:\HemaFlow
+  ⎿  (timeout 2m 50s)
+
+● The fixes hold up. Last checks: a case-insensitive unique index, persistence
+  across a restart, and a database outage. After that I'll clean up.
+● Bash(S="/c/Users/rybak/AppData/Local/Temp/claude/s/800069517525/scratchpad";
+      cd $S; docker exec hemaflow-review-tmp psql -U review -d fresh -c "create
+      unique index t…)
+  ⎿  CREATE INDEX
+     different case with lower() index: {(201, 409): 20}
+     last donor Case1798031271232022400
+     … +6 lines (ctrl+o to expand)
+  ⎿  Shell cwd was reset to D:\HemaFlow
+  ⎿  (timeout 1m 30s)
+
+● Stop Task
+  ⎿  S="/c/Users/rybak/AppData/Local/Temp/claude/s/800069517525/scratchpad"
+     ; cd $S/copy/src/HemaFlow.Api && ASPNETCORE_ENVIRONMENT=Development
+     ASPNETCORE_URLS=http:/… · stopped
+
+● Stop Task
+  ⎿  S="/c/Users/rybak/AppData/Local/Temp/claude/s/800069517525/scratchpad"
+     ; cd $S/copy/src/HemaFlow.Api && ASPNETCORE_ENVIRONMENT=Development
+     ASPNETCORE_URLS=http:/… · stopped
+
+● Stop Task
+  ⎿  S="/c/Users/rybak/AppData/Local/Temp/claude/s/800069517525/scratchpad"
+     ; cd $S/fixed/src/HemaFlow.Api && ASPNETCORE_ENVIRONMENT=Development
+     ASPNETCORE_URLS=http:… · stopped
+
+● Bash(S="/c/Users/rybak/AppData/Local/Temp/claude/s/800069517525/scratchpad";
+      cd $S/copy/src/HemaFlow.Api
+      ASPNETCORE_URLS=http://localhost:5998 ConnectionStrings__Hem…)
+  ⎿  after restart: 1 [('Eva', 'Case1798031271232022400')]
+     hemaflow-review-tmp
+      M README.md
+     … +5 lines (ctrl+o to expand)
+  ⎿  (timeout 1m)
+
+● Code review: HemaFlow backend
+
+  The backend is in good shape: every criterion works in the main scenarios. The
+  review found one serious bug: the 90-day rule and the donor's blood group can
+  both be broken by two simultaneous requests. Also, no test notices if the
+  compatibility table starts allowing incompatible blood.
+
+  How I checked it: I read the whole scope and ran a copy outside your project,
+  with its own PostgreSQL container and ports 5997–5999.
+  - The build has 0 warnings and all 289 tests pass.
+  - All 56 requests in HemaFlow.http return the status in their title, and every
+    DemoClient step passes.
+  - Your project files and the hemaflow database were not touched, and the
+    temporary container is removed.
+
+  "Fix tested" means I applied the fix in the copy and repeated the failing
+  case.
+
+  1. Findings
+
+  Bugs
+
+  1. Simultaneous requests break P2 and can put the wrong blood group on a unit
+  DonationService.cs:28-53, DonorService.cs:73-83
+
+  Recording a donation reads the donor but never updates the donor row, so the
+  donor's version (xmin) protects nothing.
+  - Interval: two lab technicians send POST /api/donors/{id}/donations for the
+    same donor at once, dated 2026-12-20 and 2026-12-22. Both were saved in 20
+    of 25 attempts.
+  - Blood group: one changes a donor without donations from A+ to B-, the other
+    records a donation. In 21 of 25 attempts the donor ended up B- with units
+    marked A+.
+  - DonationService.UpdateAsync has the same gap in the code; I did not race
+    that endpoint.
+
+  Fix (tested, 0 of 25 for both): make the donation also update the donor row,
+  so the loser gets 409 CONCURRENT_UPDATE.
+  - Before saving in RecordAsync: db.Entry(donor).Property(d => 
+    d.LastName).IsModified = true;
+  - The same in UpdateAsync with donation.Donor.
+  - In HemaFlowDbContext.cs:29, skip history entries with no changes: .Where(e 
+    => e.Changes.Count > 0).
+  - Side effect: recording a donation changes the donor's ETag.
+
+  2. Undefined enum numbers are accepted
+  Program.cs:41-42
+
+  POST /api/blood-requests with "componentType": 99 returns 201, and allocating
+  that request returns 500 (Single in AllocationService.cs:19). "priority": 77
+  is also saved.
+
+  Fix (tested): new JsonStringEnumConverter(allowIntegerValues: false) in both
+  places.
+
+  3. A very old donation date returns 500
+  Eligibility.cs:11
+
+  A donation dated 0001-01-01 (any year up to 18) overflows in
+  date.AddYears(-18).
+
+  Fix (tested, also fixes no. 4): calculate from the date of birth:
+  dateOfBirth > date || dateOfBirth.AddYears(s.MinAge) > date ||
+  dateOfBirth.AddYears(s.MaxAge + 1) <= date
+
+  4. The age limit is wrong for donors born on 29 February
+  Eligibility.cs:11 against Donor.cs:93-98
+
+  Born 2008-02-29, donation on 2026-02-28: 409 with "The donor is 18 years old,
+  allowed is 18 to 65." The rule and Age() disagree about the birthday.
+
+  5. A high page number returns 500 or the wrong page
+  PagedResult.cs:15,29
+
+  (page - 1) * pageSize overflows. page=21474838&pageSize=100 returns 500;
+  page=42949674&pageSize=100 returns 200 with 100 donors, although only 273
+  exist.
+
+  Fix (tested): [Range(1, 1_000_000)] on Page.
+
+  6. A NUL character returns 500 or a misleading 409
+  HemaFlowExceptionHandler.cs:52-61
+
+  - 500: GET /api/donors?search=%00, and \u0000 in a donor's name or the login
+    email.
+  - 409 CONSTRAINT_VIOLATION: \u0000 in a request note.
+
+  The CSV import already handles this case.
+
+  Fix (tested): map PostgreSQL error 22021 to 400 INVALID_INPUT, next to
+  IsUnavailable.
+
+  7. The report rejects an older to without from
+  ReportService.cs:12-14
+
+  GET /api/reports/usage?to=2025-06-30 returns 400 "'to' must not be earlier
+  than 'from'", although no from was sent.
+
+  Fix (tested): compute toDate first and derive the default from from it.
+
+  Risks
+
+  8. A lab technician can read donors and donations of other stations
+  DonorService.cs:16,56, DonationService.cs:13-25, ChangeHistoryService.cs:10-22
+
+  With the Bratislava account and Košice ids, these return 200: donor list and
+  detail (including email), donations with their units, and both histories. GET 
+  /api/blood-units/137 correctly returns 404, but the same unit is visible
+  through GET /api/donations/69. All foreign writes are correctly refused.
+
+  This breaks the rule you gave me and the README sentence "laborant pracuje s
+  údajmi svojej stanice". The code does allow recording a donation for another
+  station's donor, so donor reads may be intentional.
+
+  Fix: either describe shared donors as intended, or filter by station. At least
+  filter DonationService.GetAsync by station; donation history then follows,
+  because it calls that method.
+
+  9. Tests do not protect the compatibility table
+  CompatibilityTests.cs
+
+  I made six wrong changes at once and all 289 tests still passed:
+  - AB red cells for an A patient, O plasma for an A patient, and A plasma for
+    an AB patient
+  - Cancelled can be reopened, and Allocated can go to OnHold
+  - FEFO without the final ordering by Id
+
+  Fix: one [Theory] with all 64 combinations for each component, and one with
+  all 25 request status transitions.
+
+  10. The same donor can be registered twice with different letter case
+  HemaFlowDbContext.cs:67
+
+  Simultaneous "Eva" and "EVA" with the same surname and date of birth: both
+  returned 201 in 23 of 25 attempts. The unique index is case-sensitive, but the
+  check in the service is not. That check also cannot use the index.
+
+  Fix (index tested, 0 of 20): a migration with a unique index on
+  lower(first_name), lower(last_name), date_of_birth. It fails if such
+  duplicates already exist.
+
+  11. Deleting a donor ignores the version
+  DonorsController.cs:49
+
+  Lab technician 1 edits a donor; lab technician 2, who still sees the old
+  version, deletes it and gets 204.
+
+  Fix: require If-Match as in PUT. DemoClient and the frontend would then have
+  to send it too.
+
+  12. Important code has no tests
+
+  Nothing tests ETags.ParseIfMatch, the mapping of exceptions to status codes,
+  or PendingChange. Isolation by foreign id is also untested; the authorization
+  tests only check roles. The first two need no database, only a reference to
+  the Api project.
+
+  Minor
+
+  13. OpenAPI shows only 200 for every endpoint. In reality POST returns 201,
+  DELETE returns 204, and errors are missing. Fix: [ProducesResponseType]
+  attributes.
+
+  14. A JSON body over 30 MB returns 500 instead of 413
+  (HemaFlowExceptionHandler.cs:62). Fix: use BadHttpRequestException.StatusCode.
+  I tried this, but my client lost the connection, so the fix is unverified.
+
+  15. BloodRequest.PutOnHold allows an invalid state (BloodRequest.cs:89). With
+  1 of 2 units attached, the request becomes OnHold and keeps the unit. The
+  current services never do this. Fix: reject it when _units.Count > 0.
+
+  16. Unused or unnecessarily public members
+  - ChangeTracker and Database in IHemaFlowDbContext are unused. Entry is unused
+    too, but fix no. 1 needs it.
+  - SortOrder.ToString is not called explicitly anywhere.
+  - Donor.EligibilityOn and Donor.AgeOn are used only by tests.
+  - CanTransitionTo, EnsureCanAllocateTo and the public EnsureEligibleAge can be
+    private.
+
+  17. The same thing is done in different ways
+  - DUPLICATE_DONOR and DONOR_HAS_DONATIONS are in DonorService.cs:10-11, other
+    rule codes in RuleCodes.
+  - AuthService.cs:14 repeats UserAccount.NormalizeEmail.
+  - The query for a hospital's station is in both BloodRequestService.cs:52 and
+    StockAvailabilityService.cs:13.
+  - Donation.TestNote is trimmed, BloodRequest.Note is not.
+
+  18. Tests that prove little
+  - T56_SecondRequestFindsNoUnit… calls PutOnHold itself, so it does not test
+    the decision in AllocationService.
+  - The three T52 tests only read back a constructor value.
+
+  19. Style
+  - Over 120 columns: Program.cs:17, BloodRequest.cs:7,9,75, BloodUnit.cs:43.
+  - ApiClient.cs:16 uses http, while other private fields start with _.
+
+  Areas without findings
+
+  - Concurrency: the last unit, double allocation of one request, and
+    simultaneous edits of one donor all behaved correctly.
+  - History: when I made the history insert fail, the donor change was rolled
+    back too.
+  - Time: the Bratislava time zone, the day of expiry and the 89/90-day limit
+    are correct.
+  - EF Core: the CancellationToken is passed on in all request handling. I found
+    no N+1 queries or unintended whole-table loads. The only index problem is
+    no. 10.
+  - Layers: dependencies go the right way and controllers only call services.
+  - Infrastructure: docker-compose.yml and the CI workflow are fine.
+
+  2. Assignment criteria
+
+  Criterion: B1 Endpoints
+  Result: Met
+  Where: Api/Controllers
+  ────────────────────────────────────────
+  Criterion: B2 HTTP contract, DTOs
+  Result: Met; OpenAPI statuses are wrong (13)
+  Where: Requests.cs, Responses.cs
+  ────────────────────────────────────────
+  Criterion: B3 Validation and errors
+  Result: Partly: the format is uniform, but some invalid inputs return 500 or
+    are saved (2, 3, 5, 6, 14)
+  Where: HemaFlowExceptionHandler, ErrorCodes
+  ────────────────────────────────────────
+  Criterion: B4 Filtering, sorting, paging, OpenAPI, samples
+  Result: Met; edge case 5
+  Where: PagedResult.cs, Sorting.cs, HemaFlow.http
+  ────────────────────────────────────────
+  Criterion: C1 Login, roles, ownership
+  Result: Met for changes: every foreign write I tried was refused; reads, see
+    8
+  Where: AuthService, VisibleToCurrentUser, LoadOwnedAsync
+  ────────────────────────────────────────
+  Criterion: C2 Stale version detected
+  Result: Met for all PUT; DELETE is missing (11)
+  Where: ETags, Versioning, IsRowVersion
+  ────────────────────────────────────────
+  Criterion: C3 Key rule under concurrency
+  Result: Met for the last unit; P2 fails (1)
+  Where: AllocationService.cs:37-47
+  ────────────────────────────────────────
+  Criterion: C4 Change history in one transaction
+  Result: Met
+  Where: HemaFlowDbContext.cs:20-33, PendingChange, ChangeHistoryService
+  ────────────────────────────────────────
+  Criterion: C5 Demo scenarios
+  Result: Met, including reconnecting
+  Where: DemoClient/Scenarios.cs
+
+  You did not ask for the common 16 points, but in the code they look met:
+  polymorphism, generics, delegate, LINQ report, persistence, cancellation and
+  tests. I confirmed that data survives an API restart, that a cancelled import
+  of 100,000 rows saves nothing, and that a database outage returns 503.
+
+  Before the defence, start with 1, 2 and 9. They are small changes, and 1
+  concerns exactly what bonus C is about.
+
+✻ Baked for 7m 19s · done 2:09 PM
