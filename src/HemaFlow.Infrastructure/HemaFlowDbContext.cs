@@ -26,7 +26,7 @@ public sealed class HemaFlowDbContext(DbContextOptions<HemaFlowDbContext> option
         await using var transaction = await Database.BeginTransactionAsync(cancellationToken);
         var saved = await base.SaveChangesAsync(cancellationToken);
         var now = time.GetUtcNow();
-        ChangeEntries.AddRange(pending.Select(p => p.ToEntry(userId, now)));
+        ChangeEntries.AddRange(pending.Select(p => p.ToEntry(userId, now)).Where(e => e.Changes.Count > 0));
         await base.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return saved;

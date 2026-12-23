@@ -8,9 +8,9 @@ public sealed class ReportService(IHemaFlowDbContext db, ICurrentUser currentUse
 {
     public async Task<IReadOnlyList<MonthlyUsage>> GetUsageAsync(DateOnly? from, DateOnly? to, CancellationToken ct)
     {
-        var today = time.Today();
-        var fromDate = from ?? new DateOnly(today.Year, today.Month, 1).AddMonths(-11);
-        var toDate = to ?? today;
+        var toDate = to ?? time.Today();
+        if (toDate.Year < 2) throw new InvalidInputException("The 'to' date is too early.");
+        var fromDate = from ?? new DateOnly(toDate.Year, toDate.Month, 1).AddMonths(-11);
         if (toDate < fromDate) throw new InvalidInputException("The 'to' date must not be earlier than 'from'.");
 
         var establishmentId = currentUser.RequireBloodEstablishmentId();

@@ -33,6 +33,7 @@ public sealed class DonationService(IHemaFlowDbContext db, ICurrentUser currentU
 
         var donation = donor.RecordDonation(bloodEstablishmentId, r.Date!.Value, r.VolumeMl, settings, shelfLife,
             time.Today());
+        RequireUnchangedDonor(donor);
         await db.SaveChangesAsync(ct);
         return await GetAsync(donation.Id, ct);
     }
@@ -48,6 +49,7 @@ public sealed class DonationService(IHemaFlowDbContext db, ICurrentUser currentU
             .ToListAsync(ct);
 
         donation.Update(r.Date!.Value, r.VolumeMl, otherDates, settings, shelfLife, time.Today());
+        RequireUnchangedDonor(donation.Donor);
         await db.SaveChangesAsync(ct);
         return await GetAsync(id, ct);
     }
@@ -59,6 +61,9 @@ public sealed class DonationService(IHemaFlowDbContext db, ICurrentUser currentU
         await db.SaveChangesAsync(ct);
         return await GetAsync(id, ct);
     }
+
+    private void RequireUnchangedDonor(Donor donor) =>
+        db.Entry(donor).Property(d => d.LastName).IsModified = true;
 
     private async Task<Donation> LoadOwnedAsync(int id, CancellationToken ct)
     {
