@@ -12,6 +12,8 @@ public enum Priority { Routine, Urgent, Emergency }
 
 public enum HoldReason { Shortage }
 
+public enum StockLevel { None, Low, Enough }
+
 public enum UserRole { LabTechnician, Hospital }
 
 public enum ChangeAction { Created, Updated, Deleted }

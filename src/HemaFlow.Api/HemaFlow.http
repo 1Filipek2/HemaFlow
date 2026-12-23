@@ -327,3 +327,11 @@ Authorization: Bearer {{hospitalLogin.response.body.$.accessToken}}
 ### 6.6 Hospital user cannot see a request of another hospital - 404 NOT_FOUND
 GET {{base}}/api/blood-requests/5/history
 Authorization: Bearer {{hospitalLogin.response.body.$.accessToken}}
+
+### 7.1 Hospital user sees how much blood its establishment has, only as levels - 200
+GET {{base}}/api/stock-availability
+Authorization: Bearer {{hospitalLogin.response.body.$.accessToken}}
+
+### 7.2 Lab technician cannot read the levels, blood units are for them - 403 FORBIDDEN
+GET {{base}}/api/stock-availability
+Authorization: Bearer {{labLogin.response.body.$.accessToken}}

@@ -48,6 +48,8 @@ public sealed record ChangeEntryResponse(int Id, ChangeAction Action, DateTimeOf
 public sealed record MonthlyUsage(int HospitalId, string HospitalName, int Year, int Month, int UnitCount,
     int VolumeMl);
 
+public sealed record StockAvailability(ComponentType ComponentType, string BloodGroup, StockLevel Level);
+
 public sealed record ImportError(int Line, string Reason);
 
 public sealed record LoginResponse(string AccessToken, DateTimeOffset ExpiresAt, UserRole Role,
