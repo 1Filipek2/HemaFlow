@@ -21,6 +21,7 @@ public static class DependencyInjection
         services.AddScoped<AllocationService>();
         services.AddScoped<ChangeHistoryService>();
         services.AddScoped<ReportService>();
+        services.AddScoped<StockAvailabilityService>();
         services.AddSingleton<DonorCsvParser>();
         services.AddScoped<DonorImportService>();
         services.AddSingleton<IPasswordHasher<UserAccount>, PasswordHasher<UserAccount>>();
