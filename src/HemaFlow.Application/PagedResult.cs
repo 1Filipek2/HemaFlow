@@ -10,9 +10,10 @@ public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Page, int PageSi
 
 public class Paging
 {
+    public const int MaxPage = 1_000_000;
     public const int MaxPageSize = 100;
 
-    [Range(1, int.MaxValue)] public int Page { get; set; } = 1;
+    [Range(1, MaxPage)] public int Page { get; set; } = 1;
 
     [Range(1, MaxPageSize)] public int PageSize { get; set; } = 20;
 }
@@ -22,7 +23,7 @@ public static class PagedResultExtensions
     public static async Task<PagedResult<T>> ToPagedResultAsync<T>(this IQueryable<T> query,
         Paging paging, CancellationToken ct)
     {
-        var page = Math.Max(1, paging.Page);
+        var page = Math.Clamp(paging.Page, 1, Paging.MaxPage);
         var pageSize = Math.Clamp(paging.PageSize, 1, Paging.MaxPageSize);
 
         var total = await query.CountAsync(ct);

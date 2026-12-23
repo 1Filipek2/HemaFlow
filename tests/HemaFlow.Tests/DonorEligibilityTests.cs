@@ -190,4 +190,29 @@ public class DonorEligibilityTests
         Assert.Equal(TestData.Date("2026-12-01"), donation.Date);
         Assert.Equal(TestData.Date("2027-01-12"), TestData.RedCellsOf(donation).ExpiryDate);
     }
+
+    [Theory]
+    [InlineData("2026-02-27", Eligibility.AgeDeferral)]
+    [InlineData("2026-02-28", Eligibility.Eligible)]
+    [InlineData("2074-02-27", Eligibility.Eligible)]
+    [InlineData("2074-02-28", Eligibility.AgeDeferral)]
+    public void T64_AgeLimitsOfDonorBornOnLeapDay(string date, Eligibility expected)
+    {
+        var dateOfBirth = TestData.Date("2008-02-29");
+
+        Assert.Equal(expected, EligibilityRule.Evaluate(dateOfBirth, [], TestData.Date(date), TestData.Settings));
+    }
+
+    [Theory]
+    [InlineData("0001-01-01")]
+    [InlineData("0018-06-01")]
+    public void T65_DonationBeforeBirthIsRejected(string date)
+    {
+        var donor = TestData.CreateDonor();
+
+        var ex = Assert.Throws<RuleViolationException>(() => TestData.Donate(donor, TestData.Date(date)));
+
+        Assert.Equal(RuleCodes.P2DonorAge, ex.Code);
+        Assert.Empty(donor.Donations);
+    }
 }

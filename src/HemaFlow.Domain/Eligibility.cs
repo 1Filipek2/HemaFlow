@@ -8,7 +8,7 @@ public static class EligibilityRule
 {
     private static readonly Expression<Func<DateOnly, IEnumerable<DateOnly>, DateOnly, DonationSettings, Eligibility>>
         Definition = (dateOfBirth, donationDates, date, s) =>
-            dateOfBirth > date.AddYears(-s.MinAge) || dateOfBirth <= date.AddYears(-(s.MaxAge + 1))
+            dateOfBirth > date || dateOfBirth.AddYears(s.MinAge) > date || dateOfBirth.AddYears(s.MaxAge + 1) <= date
                 ? Eligibility.AgeDeferral
                 : donationDates.Any(d => d > date.AddDays(-s.MinIntervalDays) && d < date.AddDays(s.MinIntervalDays))
                     ? Eligibility.IntervalDeferral

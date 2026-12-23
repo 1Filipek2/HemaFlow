@@ -52,6 +52,9 @@ public sealed class HemaFlowExceptionHandler(IProblemDetailsService problemDetai
             _ when DatabaseErrors.IsUnavailable(exception) =>
                 (StatusCodes.Status503ServiceUnavailable, ErrorCodes.DatabaseUnavailable,
                     "Database is not available", "Try again later. Check the record before repeating a change."),
+            _ when DatabaseErrors.IsInvalidText(exception) =>
+                (StatusCodes.Status400BadRequest, ErrorCodes.InvalidInput, "Invalid input",
+                    "The text contains a character that is not allowed."),
             DbUpdateConcurrencyException =>
                 (StatusCodes.Status409Conflict, ErrorCodes.ConcurrentUpdate,
                     "Someone else changed the record in the meantime", "Load the record again and repeat the change."),
