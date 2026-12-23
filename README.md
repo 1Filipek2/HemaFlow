@@ -15,6 +15,10 @@ Webové API pre krvnú banku. Transfúzna stanica v ňom eviduje darcov, odbery 
 
 *Prehľad laboranta*
 
+## Použitie AI
+
+Použité nástroje, účel a história konverzácií: [`docs/ai/README.md`](docs/ai/README.md)
+
 ## Spustenie
 
 Potrebné sú [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), Docker s Docker Compose v2 a voľné porty 5246 a 5432. V koreňovom priečinku repozitára:
@@ -71,7 +75,8 @@ Testy nepotrebujú databázu ani Docker. Spúšťa ich aj GitHub Actions pri ka�
 - **Žiadosti nemocníc:** vytvorenie, úprava, pridelenie, výdaj a zrušenie
 - **Dostupnosť krvi:** nemocnica vidí zásoby svojej stanice iba slovne (`None`, `Low`, `Enough`)
 - **Report:** vydaná krv podľa nemocnice a mesiaca
-- **Prihlásenie a história zmien:** laborant pracuje s údajmi svojej stanice, nemocnica so svojimi žiadosťami, pri zázname vidno, kto, kedy a čo zmenil
+- **Prihlásenie a roly:** laborant spravuje sklad a žiadosti svojej stanice, nemocnica iba svoje žiadosti. Darcovia a ich odbery sú viditeľní pre všetky stanice, aby pravidlo 90 dní platilo aj medzi nimi, upravuje ich však iba stanica, ktorá ich zaevidovala.
+- **História zmien:** pri zázname vidno, kto, kedy a čo zmenil
 
 ## Doménové pravidlá
 
@@ -205,7 +210,3 @@ Ak v scenári 3 jedna požiadavka skončí skôr, ako druhá začne, konflikt sa
 - Dostupnosť pre nemocnicu hovorí o presnej skupine, nie o kompatibilných.
 - Jednotky po expirácii sa samy nevyraďujú, iba sa nedajú prideliť ani vydať.
 - Heslo k databáze a podpisový kľúč tokenov v `appsettings.json` sú určené len na lokálne spustenie.
-
-## Použitie AI
-
-Použité nástroje, účel a história konverzácií: [`docs/ai/README.md`](docs/ai/README.md)

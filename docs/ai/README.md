@@ -2,7 +2,7 @@
 
 | Dátum | Nástroj | Na čo | Konverzácia | Čo som prevzal / upravil |
 | --- | --- | --- | --- | --- |
-| 23. 12. 2026 | Claude Code (Opus 5.6) | code review celého backendu (chyby, oprávnenia, súbeh, kvalita kódu, testy, splnenie zadania) | [2026-12-23-claude-code-backend-review.txt](2026-12-23-claude-code-backend-review.txt) | 19 nálezov: 7 chýb, 5 rizík a 7 drobností |
+| 23. 12. 2026 | Claude Code (Opus 5.6) | code review celého backendu (chyby, oprávnenia, súbeh, kvalita kódu, testy, splnenie zadania) | [2026-12-23-claude-code-backend-review.txt](2026-12-23-claude-code-backend-review.txt) | 19 nálezov: 7 chýb, 5 rizík a 7 drobností; všetkých 7 chýb je opravených podľa návrhov z review a pribudli testy T64–T66, v README je spresnený prístup staníc k darcom (nález 8), ostatné nálezy ostali bez zmeny kódu |
 | 22. 12. 2026 | Claude Code (Opus 5.6) | unit testy histórie zmien a prístupu k nej (T57–T61, 22 testov) | [2026-12-22-claude-code-history-tests.txt](2026-12-22-claude-code-history-tests.txt) | testy som prevzal bez zmien, build a všetkých 282 testov prešlo |
 | 22. 12. 2026 | Claude Code (Opus 5.6) | unit testy straty poslednej krvnej jednotky a opakovaného pridelenia (T53–T56, 7 testov) | [2026-12-22-claude-code-last-unit-tests.txt](2026-12-22-claude-code-last-unit-tests.txt) | testy som prevzal, zjednotilo sa len odsadenie dvoch riadkov; build a všetkých 260 testov prešlo |
 | 22. 12. 2026 | Claude Code (Opus 5.6) | unit testy kontroly zastaranej verzie záznamu (T48–T52, 10 testov) | [2026-12-22-claude-code-version-tests.txt](2026-12-22-claude-code-version-tests.txt) | testy som prevzal bez zmien, build a všetkých 253 testov prešlo |
